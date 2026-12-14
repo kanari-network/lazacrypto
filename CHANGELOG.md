@@ -8,6 +8,10 @@ versioning follows SemVer once released (pre-1.0, APIs may change).
 
 ### Changed
 
+- Replaced the `secp256k1` C-FFI dependency with `k256` (already a
+  dependency) for ECDSA public-key recovery and BIP-340 Schnorr
+  verification in `signatures::secp256k1_helpers`. The helpers now
+  work on wasm32 (previously stubbed) and no C toolchain is required.
 - Removed the `rust-version` (MSRV 1.100) pin from all workspace
   crates and updated dependencies to the latest versions allowed by
   the version requirements on the current toolchain. Builds are now

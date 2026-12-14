@@ -174,4 +174,24 @@ theorem falcon1024_aliases_parse :
 theorem nonempty_tag (c : CurveType) : c.tag.length > 0 := by
   cases c <;> decide
 
+theorem tag_injective {c₁ c₂ : CurveType} : c₁.tag = c₂.tag -> c₁ = c₂ := by
+  cases c₁ <;> cases c₂ <;> simp [CurveType.tag]
+
+theorem hybrid_not_classical (c : CurveType) : c.isHybrid = true -> c.isClassical = false := by
+  cases c <;> simp [CurveType.isHybrid, CurveType.isClassical]
+
+theorem securityLevel_classical (c : CurveType) : c.isClassical = true -> c.securityLevel = 3 := by
+  cases c <;> simp [CurveType.isClassical, CurveType.securityLevel]
+
+theorem securityLevel_mlKem512 : CurveType.MlKem512.securityLevel = 1 := by rfl
+theorem securityLevel_mlKem768 : CurveType.MlKem768.securityLevel = 3 := by rfl
+theorem securityLevel_mlKem1024 : CurveType.MlKem1024.securityLevel = 5 := by rfl
+
+theorem classification_cases (c : CurveType) :
+    c.isClassical = true ∨ c.isHybrid = true ∨ c.isMlKem = true ∨ c.isZkLogin = true ∨
+    (c.isPostQuantum = true ∧ c.isHybrid = false ∧ c.isMlKem = false ∧ c.isZkLogin = false) := by
+  cases c <;>
+    simp [CurveType.isClassical, CurveType.isHybrid, CurveType.isMlKem, CurveType.isZkLogin,
+      CurveType.isPostQuantum]
+
 end LazaCrypto

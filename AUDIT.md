@@ -30,9 +30,9 @@ review, **not** an independent external audit.
   (`abandon …`); documented in the test.
 - Groth16 setup/prove take a caller-supplied RNG; quality is the
   caller's responsibility.
-- On wasm32, secp256k1 recovery/BIP-340 Schnorr helpers are stubs
-  returning errors (fail-closed) because `secp256k1-sys` needs a C
-  toolchain. All other functionality works on wasm.
+- secp256k1 recovery/BIP-340 Schnorr helpers are implemented with
+  `k256` (pure Rust) and work on wasm32 as well; the former C FFI
+  `secp256k1` dependency (and its wasm stubs) was removed.
 
 ## Verified sound (no findings)
 

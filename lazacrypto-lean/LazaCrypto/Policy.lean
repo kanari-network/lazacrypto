@@ -99,4 +99,47 @@ theorem pqOnly_allows_iff (c : CurveType) :
     c.isPostQuantum = true ∧ c.isHybrid = false := by
   cases c <;> simp [CryptoPolicy.allowsCurve, CurveType.isPostQuantum, CurveType.isHybrid]
 
+theorem hybridOrPqOnly_subset_classicalAllowed (c : CurveType) :
+    CryptoPolicy.hybridOrPqOnly.allowsCurve c = true ->
+    CryptoPolicy.classicalAllowed.allowsCurve c = true := by
+  intro _
+  rfl
+
+/-- Permissiveness order on policies: `p` permits no more than `q`. -/
+def CryptoPolicy.PermitsLE (p q : CryptoPolicy) : Prop :=
+  ∀ c : CurveType, p.allowsCurve c = true -> q.allowsCurve c = true
+
+theorem permitsLE_refl (p : CryptoPolicy) : p.PermitsLE p :=
+  fun _ h => h
+
+theorem permitsLE_trans {p q r : CryptoPolicy} :
+    p.PermitsLE q -> q.PermitsLE r -> p.PermitsLE r :=
+  fun hpq hqr _ h => hqr _ (hpq _ h)
+
+theorem pqOnly_le_hybridOrPqOnly : CryptoPolicy.pqOnly.PermitsLE .hybridOrPqOnly :=
+  fun c h => pqOnly_subset_hybridOrPqOnly c h
+
+theorem hybridOrPqOnly_le_classicalAllowed :
+    CryptoPolicy.hybridOrPqOnly.PermitsLE .classicalAllowed :=
+  fun c h => hybridOrPqOnly_subset_classicalAllowed c h
+
+theorem quantum_resistant_le_of_permits {p q : CryptoPolicy} :
+    p.PermitsLE q -> q.requiresQuantumResistance = true ->
+    p.requiresQuantumResistance = true := by
+  intro hpq hq
+  cases p <;> cases q
+  · simp [CryptoPolicy.requiresQuantumResistance] at hq
+  · exfalso
+    have hK := hpq .K256
+    simp [CryptoPolicy.allowsCurve, CurveType.isPostQuantum] at hK
+  · exfalso
+    have hK := hpq .K256
+    simp [CryptoPolicy.allowsCurve, CurveType.isPostQuantum] at hK
+  · simp [CryptoPolicy.requiresQuantumResistance] at hq
+  · rfl
+  · rfl
+  · simp [CryptoPolicy.requiresQuantumResistance] at hq
+  · rfl
+  · rfl
+
 end LazaCrypto

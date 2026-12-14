@@ -160,17 +160,27 @@ fn verify_ecdsa_sha256(curve: EcdsaCurve, public_key: &[u8], msg: &[u8], sig: &[
     let digest = Sha256::digest(msg);
     match curve {
         EcdsaCurve::K256 => {
-            use secp256k1::{Message, PublicKey, ecdsa::Signature};
+            use k256::ecdsa::{Signature, VerifyingKey, signature::hazmat::PrehashVerifier};
+            use k256::elliptic_curve::scalar::IsHigh;
 
-            let Ok(key) = PublicKey::from_slice(public_key) else {
+            let Ok(key) = VerifyingKey::from_sec1_bytes(public_key) else {
                 return false;
             };
             let Ok(mut signature) = Signature::from_der(sig) else {
                 return false;
             };
-            signature.normalize_s();
-            let message = Message::from_digest(digest.into());
-            signature.verify(message, &key).is_ok()
+            // Mirror the previous secp256k1 branch (normalize_s): the
+            // underlying verifier here is plain ECDSA-with-SHA-256, which
+            // accepts the low-S normalization of a high-S signature.
+            if bool::from(IsHigh::is_high(&signature.s())) {
+                let Ok(normalized) =
+                    Signature::from_scalars(signature.r().to_bytes(), (-signature.s()).to_bytes())
+                else {
+                    return false;
+                };
+                signature = normalized;
+            }
+            key.verify_prehash(&digest, &signature).is_ok()
         }
         EcdsaCurve::P256 => {
             use p256::ecdsa::{Signature, VerifyingKey, signature::hazmat::PrehashVerifier};

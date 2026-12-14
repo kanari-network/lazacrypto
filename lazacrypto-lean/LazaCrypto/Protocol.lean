@@ -43,4 +43,34 @@ theorem pqOnly_accepted_route_pq_or_kem
   rcases h with ⟨hallow, _⟩
   cases c <;> simp [CryptoPolicy.allowsCurve, CurveType.verifyRoute, CurveType.isPostQuantum, CurveType.isHybrid] at hallow ⊢
 
+/-- Soundness projection: acceptance always implies the policy allows the curve. -/
+theorem curveAccepted_implies_allowed
+    (a : PrimitiveAssumptions) (p : CryptoPolicy) (c : CurveType)
+    (h : curveAccepted a p c) :
+    p.allowsCurve c = true :=
+  h.1
+
+/-- Soundness projection: acceptance always implies the route's primitive assumption. -/
+theorem curveAccepted_implies_primitive
+    (a : PrimitiveAssumptions) (p : CryptoPolicy) (c : CurveType)
+    (h : curveAccepted a p c) :
+    acceptedByRoute a c.verifyRoute :=
+  h.2
+
+/-- Composition: under `pqOnly`, acceptance pins down which primitive
+assumption must hold, by route. -/
+theorem pqOnly_accepted_primitive
+    (a : PrimitiveAssumptions) (c : CurveType)
+    (h : curveAccepted a .pqOnly c) :
+    (c.verifyRoute = .purePqc -> a.pqSigCorrect) ∧
+    (c.verifyRoute = .kemEncapsulationOnly -> a.kemCorrect) := by
+  obtain ⟨hallow, hacc⟩ := h
+  constructor
+  · intro hrp
+    rw [hrp] at hacc
+    exact hacc
+  · intro hrk
+    rw [hrk] at hacc
+    exact hacc
+
 end LazaCrypto

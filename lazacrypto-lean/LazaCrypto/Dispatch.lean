@@ -90,4 +90,32 @@ theorem pqOnly_route_ne_classical_hybrid_zklogin (c : CurveType) :
     simp_all [CryptoPolicy.allowsCurve, CurveType.verifyRoute, CurveType.isPostQuantum,
       CurveType.isHybrid]
 
+theorem verify_route_cases (c : CurveType) :
+    c.verifyRoute = .classicalEcdsaOrEd25519 ∨ c.verifyRoute = .hybrid ∨
+    c.verifyRoute = .purePqc ∨ c.verifyRoute = .kemEncapsulationOnly ∨
+    c.verifyRoute = .zkLoginBundle := by
+  cases c <;> simp [CurveType.verifyRoute]
+
+theorem hybrid_route_iff (c : CurveType) :
+    c.verifyRoute = .hybrid ↔ c.isHybrid = true := by
+  cases c <;> simp [CurveType.verifyRoute, CurveType.isHybrid]
+
+theorem classical_route_iff (c : CurveType) :
+    c.verifyRoute = .classicalEcdsaOrEd25519 ↔ c.isClassical = true := by
+  cases c <;> simp [CurveType.verifyRoute, CurveType.isClassical]
+
+theorem pure_pqc_route_iff (c : CurveType) :
+    c.verifyRoute = .purePqc ↔
+    c.isPostQuantum = true ∧ c.isHybrid = false ∧ c.isMlKem = false := by
+  cases c <;>
+    simp [CurveType.verifyRoute, CurveType.isPostQuantum, CurveType.isHybrid, CurveType.isMlKem]
+
+theorem kem_route_iff (c : CurveType) :
+    c.verifyRoute = .kemEncapsulationOnly ↔ c.isMlKem = true := by
+  cases c <;> simp [CurveType.verifyRoute, CurveType.isMlKem]
+
+theorem zklogin_route_iff (c : CurveType) :
+    c.verifyRoute = .zkLoginBundle ↔ c.isZkLogin = true := by
+  cases c <;> simp [CurveType.verifyRoute, CurveType.isZkLogin]
+
 end LazaCrypto
