@@ -105,7 +105,7 @@ fn kem_all_parameter_sets_roundtrip() {
 
 #[test]
 fn mlkem_wallet_keypair_format_matches_pqc() {
-    // Same wallet format as the Dilithium keys: `kanamlkem` + seed_hex +
+    // Same wallet format as the Dilithium keys: `lazamacromlkem` + seed_hex +
     // ":" + pubkey_hex, SHA3 address, tagged-address roundtrip.
     let cases = [
         (CurveType::MlKem512, 800usize),
@@ -115,7 +115,7 @@ fn mlkem_wallet_keypair_format_matches_pqc() {
     for (curve, public_bytes) in cases {
         let kp = generate_wallet_keypair(curve).unwrap();
         assert_eq!(kp.curve_type, curve);
-        assert!(kp.private_key.starts_with("kanamlkem"), "{curve}");
+        assert!(kp.private_key.starts_with("lazamacromlkem"), "{curve}");
         assert_eq!(kp.public_key.len(), public_bytes * 2, "{curve}");
         assert!(kp.address.starts_with("0x") && kp.address.len() == 66, "{curve}");
         assert_eq!(kp.tagged_address(), format!("{curve}:{}", kp.public_key));

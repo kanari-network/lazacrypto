@@ -104,13 +104,18 @@ fn probe_cross_curve_private_key_import_confusion() {
     // Same-curve seed/pubkey swap: seed of A with public key of B.
     let other = generate_keypair(CurveType::MlKem768).unwrap();
     let seed_hex = extract_raw_key(&mlkem.private_key).split(':').next().unwrap();
-    let swapped = format!("kanamlkem{seed_hex}:{}", other.public_key);
+    let swapped = format!("lazamacromlkem{seed_hex}:{}", other.public_key);
     assert!(keypair_from_private_key(&swapped, CurveType::MlKem768).is_err());
 
     // Truncated / prefix-only / empty / oversized imports fail closed.
-    for bad in
-        ["", "kanamlkem", "kanamlkem00", "kanamlkem00:zz", &"k".repeat(4096), &"k".repeat(200_000)]
-    {
+    for bad in [
+        "",
+        "lazamacromlkem",
+        "lazamacromlkem00",
+        "lazamacromlkem00:zz",
+        &"k".repeat(4096),
+        &"k".repeat(200_000),
+    ] {
         assert!(keypair_from_private_key(bad, CurveType::MlKem768).is_err(), "input: {bad:.30}");
     }
 }

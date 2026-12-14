@@ -1,7 +1,7 @@
 // Copyright (c) LazaCrypto contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! lazacrypto-cli: command-line interface for `laza-crypto` (+ `laza-derive`),
+//! lazacrypto-cli: command-line interface for `laza-crypto` (+ `lazacrypto-derive`),
 //! built with `clap` (derive API).
 //!
 //! Exit codes: 0 = success (for `verify`: signature valid), 1 = `verify`
@@ -21,7 +21,7 @@ use laza_crypto::keys::{
 use laza_crypto::signatures::{sign_message, verify_signature};
 use laza_crypto::{HashAlgorithm, hash_data, hash_data_with_algorithm};
 
-/// CLI for laza-crypto / laza-derive.
+/// CLI for laza-crypto / lazacrypto-derive.
 #[derive(Parser, Debug)]
 #[command(name = "lazacrypto-cli", version, about, long_about = None,
           subcommand_required = true, arg_required_else_help = true)]
@@ -109,7 +109,7 @@ enum Command {
         #[arg(value_name = "MESSAGE")]
         message: Vec<String>,
     },
-    /// Domain-separated sub-seed derivation from laza-derive
+    /// Domain-separated sub-seed derivation from lazacrypto-derive
     /// (SHAKE256, domain `Kanari-Mnemonic-v2`). Prints hex.
     DeriveSeed {
         /// Derivation label, e.g. K256 or ML-DSA-65.
@@ -299,7 +299,7 @@ fn cmd_verify(
 
 fn cmd_derive_seed(label: String, out_len: usize, seed_hex: String) -> Result<ExitCode, String> {
     let seed = hex_decode(seed_hex.trim())?;
-    let derived = laza_derive::derive_mnemonic_seed(&seed, &label, out_len);
+    let derived = lazacrypto_derive::derive_mnemonic_seed(&seed, &label, out_len);
     println!("{}", hex_encode(&derived));
     Ok(ExitCode::SUCCESS)
 }

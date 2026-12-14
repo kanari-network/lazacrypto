@@ -1,6 +1,6 @@
 # lazacrypto-cli
 
-Command-line interface for `laza-crypto` (and `laza-derive`),
+Command-line interface for `laza-crypto` (and `lazacrypto-derive`),
 built with `clap` (derive API) for argument parsing.
 
 Build/run (from the repository root):
@@ -32,7 +32,7 @@ lazacrypto-cli address --curve K256 <private-key>
 lazacrypto-cli sign --curve K256 --private-key <key> "hello world"
 lazacrypto-cli verify --address K256:0x... --signature <hex> "hello world"
 
-# Domain-separated seed derivation (laza-derive, SHAKE256)
+# Domain-separated seed derivation (lazacrypto-derive, SHAKE256)
 lazacrypto-cli derive-seed --label K256 <bip39-seed-hex>
 ```
 

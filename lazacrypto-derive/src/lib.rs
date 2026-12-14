@@ -1,7 +1,7 @@
 // Copyright (c) LazaCrypto contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! laza-derive: domain-separated seed derivation from BIP39 seeds.
+//! lazacrypto-derive: domain-separated seed derivation from BIP39 seeds.
 //!
 //! Split out of `laza-crypto` (`src/keys/mnemonic.rs`) as a leaf crate:
 //! it depends only on `shake`/`zeroize`, never on `laza-crypto`, so the

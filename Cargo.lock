@@ -1442,7 +1442,7 @@ dependencies = [
  "hex",
  "jsonwebtoken",
  "k256",
- "laza-derive",
+ "lazacrypto-derive",
  "log",
  "ml-dsa",
  "ml-kem",
@@ -1466,7 +1466,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "laza-derive"
+name = "lazacrypto-cli"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "laza-crypto",
+ "lazacrypto-derive",
+]
+
+[[package]]
+name = "lazacrypto-derive"
 version = "0.1.0"
 dependencies = [
  "shake",
@@ -1474,20 +1483,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "lazacrypto-cli"
-version = "0.1.0"
-dependencies = [
- "clap",
- "laza-crypto",
- "laza-derive",
-]
-
-[[package]]
 name = "lazacrypto-wasm"
 version = "0.1.0"
 dependencies = [
  "laza-crypto",
- "laza-derive",
+ "lazacrypto-derive",
  "serde_json",
  "wasm-bindgen",
 ]

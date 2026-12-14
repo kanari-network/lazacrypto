@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 use laza_crypto::keys::{
-    CurveType, KeyError, LAZAHYBRID_PREFIX, LAZAMLDSA_PREFIX, LAZAPQC_PREFIX, extract_raw_key,
-    generate_keypair, keypair_from_private_key,
+    CurveType, KeyError, LAZA_KEY_PREFIX, LAZAHYBRID_PREFIX, LAZAMLDSA_PREFIX, LAZAPQC_PREFIX,
+    extract_raw_key, generate_keypair, keypair_from_private_key,
 };
 use proptest::prelude::*;
 
@@ -111,7 +111,7 @@ proptest! {
         for curve in [CurveType::K256, CurveType::P256, CurveType::Ed25519] {
             let result = keypair_from_private_key(&input, curve);
             if result.is_ok() {
-                prop_assert!(input.starts_with("kanari") || hex::decode(extract_raw_key(&input)).is_ok());
+                prop_assert!(input.starts_with(LAZA_KEY_PREFIX) || input.starts_with("kanari") || hex::decode(extract_raw_key(&input)).is_ok());
             }
         }
     }

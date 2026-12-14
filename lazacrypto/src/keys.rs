@@ -28,12 +28,12 @@
 //! ## Hybrid Keys
 //! Hybrid keys (e.g., Ed25519+Dilithium3) combine classical and post-quantum algorithms:
 //! - Format: `\"CurveType:classical_pub:pqc_pub\"`
-//! - Private key format: `\"kanahybrid<classical_hex>:<pqc_secret_hex>:<pqc_pub_hex>\"`
+//! - Private key format: `\"lazamacrohybrid<classical_hex>:<pqc_secret_hex>:<pqc_pub_hex>\"`
 //! - Both classical and PQC signatures required for full verification
 //! - Use for transition period during quantum computing threat emergence
 //!
 //! ## Post-Quantum Cryptography Providers
-//! PQC keys use explicit provider prefixes (`kanamldsa`, `kanaslh`) so provider
+//! PQC keys use explicit provider prefixes (`lazamacromldsa`, `lazamacroslh`) so provider
 //! metadata is not lost during signing.
 //! - Monitor security advisories regularly
 //! - Dilithium3 / ML-DSA-65 (NIST Level 3) is recommended for most use cases
@@ -76,8 +76,9 @@ pub use format::{
     LAZAPQC_PREFIX, LAZASLHDSA_PREFIX, extract_raw_key, format_private_key,
 };
 pub(super) use format::{
-    MAX_FORMATTED_PRIVATE_KEY_LEN, constant_time_starts_with, secure_hex_encode,
-    skip_uncompressed_point_prefix,
+    LEGACY_FN_DSA_PREFIX, LEGACY_HYBRID_PREFIX, LEGACY_MLDSA_PREFIX, LEGACY_MLKEM_PREFIX,
+    LEGACY_PQC_PREFIX, LEGACY_SLHDSA_PREFIX, MAX_FORMATTED_PRIVATE_KEY_LEN,
+    constant_time_starts_with, secure_hex_encode, skip_uncompressed_point_prefix,
 };
 pub use hybrid::{
     generate_hybrid_ed25519_dilithium3_keypair, generate_hybrid_k256_dilithium3_keypair,
@@ -138,7 +139,7 @@ pub enum CurveType {
     /// KEM key, NOT a signing key: it establishes shared secrets
     /// (`crate::keys::kem`) but cannot sign, so `sign_message` always rejects
     /// it. Use it via `generate_keypair`/`keypair_from_private_key` like
-    /// the other PQC keys (same `kanamlkem` seed:pubkey format), and pair
+    /// the other PQC keys (same `lazamacromlkem` seed:pubkey format), and pair
     /// it with an ML-DSA signature key (`crate::keys::kem::encapsulate_signed`)
     /// when authentication is needed.
     MlKem768,

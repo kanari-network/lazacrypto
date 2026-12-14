@@ -142,6 +142,20 @@ mod tests {
     }
 
     #[test]
+    fn test_legacy_kanari_prefix_still_imports() {
+        // Keys formatted before the rename (kanari* prefixes) must still
+        // import, resolve to the same key, and re-format with lazamacro*.
+        let keypair = generate_keypair(CurveType::K256).unwrap();
+        let raw = extract_raw_key(&keypair.private_key);
+        let legacy = format!("kanari{raw}");
+        assert_eq!(extract_raw_key(&legacy), raw);
+
+        let imported = keypair_from_private_key(&legacy, CurveType::K256).unwrap();
+        assert_eq!(imported.address, keypair.address);
+        assert!(imported.private_key.starts_with(LAZA_KEY_PREFIX));
+    }
+
+    #[test]
     fn test_keypair_from_private_key() {
         // Generate a keypair
         let original = generate_keypair(CurveType::Ed25519).unwrap();
@@ -161,8 +175,8 @@ mod tests {
         // Test Dilithium3 (recommended PQC)
         let dil3 = generate_keypair(CurveType::Dilithium3).unwrap();
         assert!(
-            dil3.private_key.starts_with("kanamldsa"),
-            "ML-DSA keys should have kanamldsa prefix, got: {}",
+            dil3.private_key.starts_with("lazamacromldsa"),
+            "ML-DSA keys should have lazamacromldsa prefix, got: {}",
             *dil3.private_key
         );
         assert!(dil3.address.starts_with("0x"), "PQC addresses should have pqc prefix");
@@ -181,7 +195,7 @@ mod tests {
         for curve in [CurveType::Dilithium2, CurveType::Dilithium3, CurveType::Dilithium5] {
             let keypair = generate_keypair(curve).unwrap();
             assert!(
-                keypair.private_key.starts_with("kanamldsa"),
+                keypair.private_key.starts_with("lazamacromldsa"),
                 "{curve:?} must use explicit ML-DSA provider prefix"
             );
         }
@@ -190,7 +204,7 @@ mod tests {
         {
             let sphincs = generate_keypair(CurveType::SphincsPlusSha256Robust).unwrap();
             assert!(
-                sphincs.private_key.starts_with("kanaslh"),
+                sphincs.private_key.starts_with("lazamacroslh"),
                 "SPHINCS+/SLH-DSA must use explicit SLH-DSA provider prefix"
             );
         }
@@ -207,8 +221,8 @@ mod tests {
         // Test Ed25519+Dilithium3 hybrid
         let hybrid = generate_keypair(CurveType::Ed25519Dilithium3).unwrap();
         assert!(
-            hybrid.private_key.starts_with("kanahybrid"),
-            "Hybrid keys should have kanahybrid prefix"
+            hybrid.private_key.starts_with("lazamacrohybrid"),
+            "Hybrid keys should have lazamacrohybrid prefix"
         );
         assert!(hybrid.address.starts_with("0x"), "Hybrid addresses should have hybrid prefix");
 
@@ -464,8 +478,8 @@ mod tests {
 
         // Verify private key format
         assert!(
-            keypair.private_key.starts_with("kanahybrid"),
-            "Ed25519Dilithium3 private key must start with 'kanahybrid'"
+            keypair.private_key.starts_with("lazamacrohybrid"),
+            "Ed25519Dilithium3 private key must start with 'lazamacrohybrid'"
         );
         assert!(
             keypair.private_key.contains(':'),
@@ -654,12 +668,15 @@ mod tests {
         assert!(result.is_err(), "Non-hybrid prefix must be rejected");
 
         // Test with missing separator
-        let result =
-            keypair_from_private_key("kanahybrid1234567890abcdef", CurveType::Ed25519Dilithium3);
+        let result = keypair_from_private_key(
+            "lazamacrohybrid1234567890abcdef",
+            CurveType::Ed25519Dilithium3,
+        );
         assert!(result.is_err(), "Missing separator must be rejected");
 
         // Test with invalid hex
-        let result = keypair_from_private_key("kanahybridzzzz:yyyy", CurveType::Ed25519Dilithium3);
+        let result =
+            keypair_from_private_key("lazamacrohybridzzzz:yyyy", CurveType::Ed25519Dilithium3);
         assert!(result.is_err(), "Invalid hex must be rejected");
     }
 
@@ -694,7 +711,7 @@ mod tests {
     #[test]
     fn test_hybrid_import_rejects_pqc_secret_only() {
         // PQC part without public key should be rejected
-        let hybrid_private = "kanahybrid<ed25519_secret>:<dilithium3_secret_only>";
+        let hybrid_private = "lazamacrohybrid<ed25519_secret>:<dilithium3_secret_only>";
         let result = keypair_from_private_key(hybrid_private, CurveType::Ed25519Dilithium3);
         assert!(matches!(result, Err(KeyError::InvalidPrivateKey)));
     }
@@ -705,7 +722,7 @@ mod tests {
         let original = generate_keypair(CurveType::Ed25519Dilithium3).unwrap();
 
         // Construct a valid hybrid private key with explicit PQC public key
-        // Format: "kanahybrid<ed25519_secret>:<dilithium3_secret>:<dilithium3_public>"
+        // Format: "lazamacrohybrid<ed25519_secret>:<dilithium3_secret>:<dilithium3_public>"
         let result = keypair_from_private_key(&original.private_key, CurveType::Ed25519Dilithium3);
 
         assert!(result.is_ok(), "Error: {:?}", result.err());
@@ -722,8 +739,8 @@ mod tests {
 
         // Verify private key format
         assert!(
-            keypair.private_key.starts_with("kanahybrid"),
-            "K256Dilithium3 private key must start with 'kanahybrid'"
+            keypair.private_key.starts_with("lazamacrohybrid"),
+            "K256Dilithium3 private key must start with 'lazamacrohybrid'"
         );
         assert!(
             keypair.private_key.contains(':'),
@@ -915,11 +932,12 @@ mod tests {
 
         // Test with missing separator
         let result =
-            keypair_from_private_key("kanahybrid1234567890abcdef", CurveType::K256Dilithium3);
+            keypair_from_private_key("lazamacrohybrid1234567890abcdef", CurveType::K256Dilithium3);
         assert!(result.is_err(), "Missing separator must be rejected");
 
         // Test with invalid hex
-        let result = keypair_from_private_key("kanahybridzzzz:yyyy", CurveType::K256Dilithium3);
+        let result =
+            keypair_from_private_key("lazamacrohybridzzzz:yyyy", CurveType::K256Dilithium3);
         assert!(result.is_err(), "Invalid hex must be rejected");
     }
 
@@ -934,7 +952,7 @@ mod tests {
     #[test]
     fn test_k256_dilithium3_hybrid_import_rejects_pqc_secret_only() {
         // PQC part without public key should be rejected
-        let hybrid_private = "kanahybrid<k256_secret>:<dilithium3_secret_only>";
+        let hybrid_private = "lazamacrohybrid<k256_secret>:<dilithium3_secret_only>";
         let result = keypair_from_private_key(hybrid_private, CurveType::K256Dilithium3);
         assert!(matches!(result, Err(KeyError::InvalidPrivateKey)));
     }

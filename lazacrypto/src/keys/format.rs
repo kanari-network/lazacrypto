@@ -8,18 +8,29 @@ use zeroize::Zeroizing;
 
 /// Prefix used for Laza private keys.
 ///
-/// The string values of the `*_PREFIX` constants below are the legacy
-/// wire format and are kept unchanged for compatibility with keys
-/// formatted before the rename to laza-crypto.
-pub const LAZA_KEY_PREFIX: &str = "kanari";
+/// Formatted keys use the `lazamacro*` family below. The legacy
+/// pre-rename `kanari*` values (`LEGACY_*_PREFIX`) are never emitted
+/// anymore, but are still accepted on import so keys formatted before
+/// the rename keep working (and are re-formatted with the new prefix).
+pub const LAZA_KEY_PREFIX: &str = "lazamacro";
 
 /// Additional known prefixes
-pub const LAZAPQC_PREFIX: &str = "kanapqc";
-pub const LAZAMLDSA_PREFIX: &str = "kanamldsa";
-pub const LAZASLHDSA_PREFIX: &str = "kanaslh";
-pub const LAZAFN_DSA_PREFIX: &str = "kanafalcon";
-pub const LAZAMLKEM_PREFIX: &str = "kanamlkem";
-pub const LAZAHYBRID_PREFIX: &str = "kanahybrid";
+pub const LAZAPQC_PREFIX: &str = "lazamacropqc";
+pub const LAZAMLDSA_PREFIX: &str = "lazamacromldsa";
+pub const LAZASLHDSA_PREFIX: &str = "lazamacroslh";
+pub const LAZAFN_DSA_PREFIX: &str = "lazamacrofalcon";
+pub const LAZAMLKEM_PREFIX: &str = "lazamacromlkem";
+pub const LAZAHYBRID_PREFIX: &str = "lazamacrohybrid";
+
+/// Legacy prefix values from before the rename to the `lazamacro*`
+/// family. Accepted on import only; new keys are never formatted with them.
+pub(crate) const LEGACY_KEY_PREFIX: &str = "kanari";
+pub(crate) const LEGACY_PQC_PREFIX: &str = "kanapqc";
+pub(crate) const LEGACY_MLDSA_PREFIX: &str = "kanamldsa";
+pub(crate) const LEGACY_SLHDSA_PREFIX: &str = "kanaslh";
+pub(crate) const LEGACY_FN_DSA_PREFIX: &str = "kanafalcon";
+pub(crate) const LEGACY_MLKEM_PREFIX: &str = "kanamlkem";
+pub(crate) const LEGACY_HYBRID_PREFIX: &str = "kanahybrid";
 
 pub(crate) const MAX_FORMATTED_PRIVATE_KEY_LEN: usize = 128 * 1024;
 
@@ -60,81 +71,40 @@ pub fn format_private_key(raw_key: &str) -> String {
 }
 
 /// Extract the raw hex key from a formatted private key using constant-time comparison.
-/// Checks all prefixes in constant time to avoid leaking key type via timing.
+/// Checks all prefixes (current `lazamacro*` and legacy `kanari*`) in
+/// constant time to avoid leaking key type via timing. Specific prefixes
+/// are tested before the base prefixes (`lazamacro` is a prefix of the
+/// other current values, likewise `kanari`), first match wins.
 #[must_use]
 pub fn extract_raw_key(formatted_key: &str) -> &str {
+    const PREFIXES: &[&str] = &[
+        LAZAHYBRID_PREFIX,
+        LEGACY_HYBRID_PREFIX,
+        LAZAMLDSA_PREFIX,
+        LEGACY_MLDSA_PREFIX,
+        LAZASLHDSA_PREFIX,
+        LEGACY_SLHDSA_PREFIX,
+        LAZAFN_DSA_PREFIX,
+        LEGACY_FN_DSA_PREFIX,
+        LAZAMLKEM_PREFIX,
+        LEGACY_MLKEM_PREFIX,
+        LAZAPQC_PREFIX,
+        LEGACY_PQC_PREFIX,
+        LAZA_KEY_PREFIX,
+        LEGACY_KEY_PREFIX,
+    ];
     let mut offset: u32 = 0;
     let mut found = Choice::from(0u8);
 
     // Check each prefix; ct_eq inside is constant-time, selection is constant-time
-    let c = Choice::from(constant_time_starts_with(formatted_key, LAZAHYBRID_PREFIX) as u8);
-    let not_found = !found;
-    let select = c & not_found;
-    offset = ConditionallySelectable::conditional_select(
-        &offset,
-        &(LAZAHYBRID_PREFIX.len() as u32),
-        select,
-    );
-    found |= c;
-
-    let c = Choice::from(constant_time_starts_with(formatted_key, LAZAMLDSA_PREFIX) as u8);
-    let not_found = !found;
-    let select = c & not_found;
-    offset = ConditionallySelectable::conditional_select(
-        &offset,
-        &(LAZAMLDSA_PREFIX.len() as u32),
-        select,
-    );
-    found |= c;
-
-    let c = Choice::from(constant_time_starts_with(formatted_key, LAZASLHDSA_PREFIX) as u8);
-    let not_found = !found;
-    let select = c & not_found;
-    offset = ConditionallySelectable::conditional_select(
-        &offset,
-        &(LAZASLHDSA_PREFIX.len() as u32),
-        select,
-    );
-    found |= c;
-
-    let c = Choice::from(constant_time_starts_with(formatted_key, LAZAFN_DSA_PREFIX) as u8);
-    let not_found = !found;
-    let select = c & not_found;
-    offset = ConditionallySelectable::conditional_select(
-        &offset,
-        &(LAZAFN_DSA_PREFIX.len() as u32),
-        select,
-    );
-    found |= c;
-
-    let c = Choice::from(constant_time_starts_with(formatted_key, LAZAMLKEM_PREFIX) as u8);
-    let not_found = !found;
-    let select = c & not_found;
-    offset = ConditionallySelectable::conditional_select(
-        &offset,
-        &(LAZAMLKEM_PREFIX.len() as u32),
-        select,
-    );
-    found |= c;
-
-    let c = Choice::from(constant_time_starts_with(formatted_key, LAZAPQC_PREFIX) as u8);
-    let not_found = !found;
-    let select = c & not_found;
-    offset = ConditionallySelectable::conditional_select(
-        &offset,
-        &(LAZAPQC_PREFIX.len() as u32),
-        select,
-    );
-    found |= c;
-
-    let c = Choice::from(constant_time_starts_with(formatted_key, LAZA_KEY_PREFIX) as u8);
-    let not_found = !found;
-    let select = c & not_found;
-    offset = ConditionallySelectable::conditional_select(
-        &offset,
-        &(LAZA_KEY_PREFIX.len() as u32),
-        select,
-    );
+    for prefix in PREFIXES {
+        let c = Choice::from(constant_time_starts_with(formatted_key, prefix) as u8);
+        let not_found = !found;
+        let select = c & not_found;
+        offset =
+            ConditionallySelectable::conditional_select(&offset, &(prefix.len() as u32), select);
+        found |= c;
+    }
 
     &formatted_key[offset as usize..]
 }

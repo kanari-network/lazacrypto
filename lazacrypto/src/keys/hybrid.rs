@@ -5,8 +5,8 @@ use sha3::{Digest, Sha3_256};
 use zeroize::Zeroizing;
 
 use super::{
-    CurveType, KeyError, KeyPair, LAZAHYBRID_PREFIX, classical, constant_time_starts_with,
-    extract_raw_key,
+    CurveType, KeyError, KeyPair, LAZAHYBRID_PREFIX, LEGACY_HYBRID_PREFIX, classical,
+    constant_time_starts_with, extract_raw_key,
     mnemonic::{derive_classical_seed, derive_mnemonic_seed},
     pqc,
 };
@@ -82,7 +82,9 @@ pub(super) fn keypair_from_hybrid_private_key(
     curve_type: CurveType,
 ) -> Result<KeyPair, KeyError> {
     if !constant_time_starts_with(private_key, LAZAHYBRID_PREFIX)
+        && !constant_time_starts_with(private_key, LEGACY_HYBRID_PREFIX)
         && !constant_time_starts_with(raw_private_key, LAZAHYBRID_PREFIX)
+        && !constant_time_starts_with(raw_private_key, LEGACY_HYBRID_PREFIX)
     {
         return Err(KeyError::InvalidPrivateKey);
     }

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! lazacrypto-wasm: WebAssembly (`wasm-bindgen`) bindings for
-//! `laza-crypto` and `laza-derive`, for use from JavaScript/Web apps.
+//! `laza-crypto` and `lazacrypto-derive`, for use from JavaScript/Web apps.
 //!
 //! Build with wasm-pack (produces JS glue + `.wasm` in `pkg/`):
 //!
@@ -223,7 +223,8 @@ fn derive_seed_hex_impl(
     out_len: Option<u32>,
 ) -> Result<String, String> {
     let seed = hex_decode(seed_hex.trim())?;
-    let derived = laza_derive::derive_mnemonic_seed(&seed, label, out_len.unwrap_or(32) as usize);
+    let derived =
+        lazacrypto_derive::derive_mnemonic_seed(&seed, label, out_len.unwrap_or(32) as usize);
     Ok(hex_encode(&derived))
 }
 
@@ -318,7 +319,7 @@ pub fn decapsulate_hex(
         .map_err(|e| JsValue::from_str(&e))
 }
 
-/// Domain-separated sub-seed derivation (`laza-derive`, SHAKE256):
+/// Domain-separated sub-seed derivation (`lazacrypto-derive`, SHAKE256):
 /// derive `out_len` bytes (default 32) from a BIP39 seed given as hex,
 /// under `label`. Returns hex.
 #[wasm_bindgen(js_name = deriveSeedHex)]

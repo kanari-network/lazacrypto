@@ -1,6 +1,6 @@
 # lazacrypto-wasm
 
-WebAssembly (`wasm-bindgen`) bindings for `laza-crypto` and `laza-derive`,
+WebAssembly (`wasm-bindgen`) bindings for `laza-crypto` and `lazacrypto-derive`,
 for use from JavaScript / Web apps.
 
 ## Build
@@ -74,7 +74,7 @@ Localhost counts as a secure context, so key generation works there.
 | `decapsulateHex(privateKey, ciphertextHex, curve?)` | ML-KEM decapsulate → shared secret hex (default `MlKem768`) |
 | `generateMnemonic(words?)` | New BIP39 phrase (12 words default, or 24) |
 | `keypairFromPrivateKeyJson(privateKey, curve?)` | Keypair/address from a private key → JSON string |
-| `deriveSeedHex(seedHex, label, outLen?)` | `laza-derive` sub-seed derivation → hex |
+| `deriveSeedHex(seedHex, label, outLen?)` | `lazacrypto-derive` sub-seed derivation → hex |
 
 ## Known limitation
 

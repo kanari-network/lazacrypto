@@ -9,7 +9,7 @@ Cryptographic primitives:
 ## Repository layout
 
 - `lazacrypto/` — the `laza-crypto` Rust crate (`Cargo.toml`, `src/`, `tests/`, `benches/`, `examples/`)
-- `lazaderive/` — the `laza-derive` Rust crate: leaf crate with BIP39 seed derivation, split out of `laza-crypto`'s `keys::mnemonic` (re-exported there)
+- `lazacrypto-derive/` — the `lazacrypto-derive` Rust crate: leaf crate with BIP39 seed derivation, split out of `laza-crypto`'s `keys::mnemonic` (re-exported there)
 - `lazacrypto-lean/` — standalone Lean 4 formalization of the model above (own Lake project, `lake build`)
 - `lazacrypto-cli/` — CLI crate
 
@@ -18,6 +18,9 @@ Dependency versions are pinned directly in this crate's `Cargo.toml`
 
 ## Compatibility note
 
-Key-format prefixes and domain-separation strings predate the rename
-to `laza-crypto` and are intentionally unchanged, so keys formatted
-before the rename remain valid. See `lazacrypto/src/keys/format.rs`.
+Private keys are formatted with `lazamacro*` prefixes (e.g. `lazamacro`,
+`lazamacroslh`, `lazamacrohybrid`). The legacy pre-rename `kanari*`
+prefixes are no longer emitted but are still accepted on import, so
+keys formatted before the rename remain valid and are re-formatted
+with the new prefix. Derivation domain-separation strings are
+intentionally unchanged. See `lazacrypto/src/keys/format.rs`.

@@ -1,4 +1,4 @@
-# laza-derive
+# lazacrypto-derive
 
 Domain-separated seed derivation from BIP39 seeds (SHAKE256), split out
 of `laza-crypto`'s `keys::mnemonic` module as a leaf crate.

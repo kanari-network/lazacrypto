@@ -30,7 +30,8 @@ use crate::signatures::slh_dsa_provider::{
 
 use super::{
     CurveType, KeyError, KeyPair, LAZAFN_DSA_PREFIX, LAZAMLDSA_PREFIX, LAZAMLKEM_PREFIX,
-    LAZAPQC_PREFIX, LAZASLHDSA_PREFIX, secure_hex_encode,
+    LAZAPQC_PREFIX, LAZASLHDSA_PREFIX, LEGACY_FN_DSA_PREFIX, LEGACY_MLDSA_PREFIX,
+    LEGACY_MLKEM_PREFIX, LEGACY_PQC_PREFIX, LEGACY_SLHDSA_PREFIX, secure_hex_encode,
 };
 
 pub(super) fn generate_dilithium2_keypair() -> Result<KeyPair, KeyError> {
@@ -238,10 +239,15 @@ pub(super) fn keypair_from_pqc_private_key(
     curve_type: CurveType,
 ) -> Result<KeyPair, KeyError> {
     let raw_for_pqc = raw_private_key.strip_prefix(LAZAMLDSA_PREFIX).unwrap_or(raw_private_key);
+    let raw_for_pqc = raw_for_pqc.strip_prefix(LEGACY_MLDSA_PREFIX).unwrap_or(raw_for_pqc);
     let raw_for_pqc = raw_for_pqc.strip_prefix(LAZASLHDSA_PREFIX).unwrap_or(raw_for_pqc);
+    let raw_for_pqc = raw_for_pqc.strip_prefix(LEGACY_SLHDSA_PREFIX).unwrap_or(raw_for_pqc);
     let raw_for_pqc = raw_for_pqc.strip_prefix(LAZAFN_DSA_PREFIX).unwrap_or(raw_for_pqc);
+    let raw_for_pqc = raw_for_pqc.strip_prefix(LEGACY_FN_DSA_PREFIX).unwrap_or(raw_for_pqc);
     let raw_for_pqc = raw_for_pqc.strip_prefix(LAZAMLKEM_PREFIX).unwrap_or(raw_for_pqc);
+    let raw_for_pqc = raw_for_pqc.strip_prefix(LEGACY_MLKEM_PREFIX).unwrap_or(raw_for_pqc);
     let raw_for_pqc = raw_for_pqc.strip_prefix(LAZAPQC_PREFIX).unwrap_or(raw_for_pqc);
+    let raw_for_pqc = raw_for_pqc.strip_prefix(LEGACY_PQC_PREFIX).unwrap_or(raw_for_pqc);
     let Some((secret_hex, public_key_hex)) = raw_for_pqc.split_once(':') else {
         return Err(KeyError::InvalidPrivateKey);
     };

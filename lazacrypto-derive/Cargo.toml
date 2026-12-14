@@ -1,5 +1,5 @@
 [package]
-name = "laza-derive"
+name = "lazacrypto-derive"
 edition = "2024"
 categories = ["cryptography"]
 keywords = ["cryptography", "key-derivation", "bip39", "post-quantum"]

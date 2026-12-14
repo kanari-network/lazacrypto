@@ -229,7 +229,7 @@ fn ephemeral_from_wallet_keypair(
     let mut parts = raw.split(':');
     let ed_seed_hex = parts.next().unwrap_or_default();
     // The PQC half is itself a formatted PQC private key
-    // (`kanamldsa<seed_hex>:<pub_hex>`), so strip its prefix too.
+    // (`lazamacromldsa<seed_hex>:<pub_hex>`), so strip its prefix too.
     let mldsa_seed_hex_raw = parts.next().unwrap_or_default();
     let mldsa_seed_hex = extract_raw_key(mldsa_seed_hex_raw);
     let ed_pub_hex = kp.public_key.split(':').next().unwrap_or_default();

@@ -196,7 +196,7 @@ mod tests {
         let keypair = generate_keypair(CurveType::FnDsa512).unwrap();
         let message = b"Hello, FN-DSA-512!";
 
-        assert!(keypair.private_key.starts_with("kanafalcon"));
+        assert!(keypair.private_key.starts_with("lazamacrofalcon"));
         let signature = sign_message(&keypair.private_key, message, CurveType::FnDsa512).unwrap();
         let verified = verify_signature_with_curve(
             &keypair.public_key,
@@ -215,7 +215,7 @@ mod tests {
         let keypair = generate_keypair(CurveType::FnDsa1024).unwrap();
         let message = b"Hello, FN-DSA-1024!";
 
-        assert!(keypair.private_key.starts_with("kanafalcon"));
+        assert!(keypair.private_key.starts_with("lazamacrofalcon"));
         let signature = sign_message(&keypair.private_key, message, CurveType::FnDsa1024).unwrap();
         let verified = verify_signature_with_curve(
             &keypair.public_key,
@@ -297,7 +297,7 @@ mod tests {
         let message = b"Test message";
 
         // Should work with laza prefix
-        assert!(keypair.private_key.starts_with("kanari"));
+        assert!(keypair.private_key.starts_with("lazamacro"));
         let signature = sign_message(&keypair.private_key, message, CurveType::K256).unwrap();
 
         assert!(!signature.is_empty());
@@ -395,7 +395,7 @@ mod tests {
         let keypair = generate_keypair(CurveType::SphincsPlusSha256Robust).unwrap();
         let message = b"Hello, SLH-DSA/SphincsPlusSha256Robust!";
 
-        assert!(keypair.private_key.starts_with("kanaslh"));
+        assert!(keypair.private_key.starts_with("lazamacroslh"));
         let signature =
             sign_message(&keypair.private_key, message, CurveType::SphincsPlusSha256Robust)
                 .unwrap();

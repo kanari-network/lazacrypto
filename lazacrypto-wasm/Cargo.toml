@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/kanari-network/mikacrypto"
-description = "WebAssembly (wasm-bindgen) bindings for laza-crypto and laza-derive"
+description = "WebAssembly (wasm-bindgen) bindings for laza-crypto and lazacrypto-derive"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -13,4 +13,4 @@ crate-type = ["cdylib", "rlib"]
 wasm-bindgen = "0.2"
 serde_json = "1"
 laza-crypto = { path = "../lazacrypto" }
-laza-derive = { path = "../lazaderive" }
+lazacrypto-derive = { path = "../lazacrypto-derive" }
