@@ -5,7 +5,6 @@ target
 tmp
 # Keep the workspace Cargo.lock committed so CI builds are reproducible
 # (do NOT ignore it; only sub-workspaces like third_party may ignore theirs)
-frameworks/kanari-framework/build
 data
 
 # Web / docs local dependencies and build output
@@ -28,10 +27,8 @@ coverage
 **/.env
 !.env.example
 !**/.env.example
-.kanari-local
-.kanari-runlogs
 
 .freebuff/
 
 # Lean build artifacts
-/.lake
+/lazacrypto-lean/.lake

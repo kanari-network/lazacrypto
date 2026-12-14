@@ -1,0 +1,10 @@
+name = "laza-crypto"
+version = "0.1.0"
+defaultTargets = ["laza-crypto"]
+
+[[lean_lib]]
+name = "LazaCrypto"
+
+[[lean_exe]]
+name = "laza-crypto"
+root = "Main"

@@ -1,0 +1,14 @@
+[package]
+name = "laza-derive"
+edition = "2024"
+categories = ["cryptography"]
+keywords = ["cryptography", "key-derivation", "bip39", "post-quantum"]
+version = "0.1.0"
+authors = ["LazaCrypto contributors"]
+license = "Apache-2.0"
+repository = "https://github.com/kanari-network/mikacrypto"
+description = "Domain-separated seed derivation from BIP39 seeds (SHAKE256)"
+
+[dependencies]
+shake = "0.1.0"
+zeroize = { version = "1.9.2", features = ["derive"] }
