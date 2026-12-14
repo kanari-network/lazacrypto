@@ -177,7 +177,7 @@ fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-const CURVES_HELP: &str = "K256, P256, Ed25519, Dilithium2, Dilithium3, Dilithium5, \
+const CURVES_HELP: &str = "K256, P256, P384, P521, Ed25519, Dilithium2, Dilithium3, Dilithium5, \
 SphincsPlusSha256Robust, Falcon512, Falcon1024, MlKem512, MlKem768, MlKem1024, \
 Ed25519Dilithium3, K256Dilithium3";
 

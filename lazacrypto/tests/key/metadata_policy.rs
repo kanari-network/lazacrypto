@@ -8,7 +8,7 @@ mod tests {
 
     #[test]
     fn every_supported_curve_has_complete_metadata() {
-        assert_eq!(CurveType::ALL.len(), 11);
+        assert_eq!(CurveType::ALL.len(), 13);
 
         for curve in CurveType::ALL {
             let metadata = curve.metadata();

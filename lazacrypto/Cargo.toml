@@ -51,6 +51,8 @@ slh-dsa = { version = "0.2.0", features = ["zeroize"], optional = true }
 ml-kem = { version = "0.3.8", features = ["zeroize", "getrandom"], optional = true }
 fn-dsa = { version = "0.4.0", optional = true }
 getrandom = { version = "0.4", optional = true }
+p384 = "0.14.0"
+p521 = "0.14.1"
 
 # Randomness on wasm32-unknown-unknown: route getrandom (0.2 via rand 0.8,
 # 0.4 via rand 0.10) to the browser's Crypto.getRandomValues via wasm-bindgen.

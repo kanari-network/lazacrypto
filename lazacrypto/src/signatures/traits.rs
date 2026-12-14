@@ -429,6 +429,8 @@ mod tests {
             CurveType::Ed25519,
             CurveType::K256,
             CurveType::P256,
+            CurveType::P384,
+            CurveType::P521,
             CurveType::Dilithium3,
             CurveType::FnDsa512,
             CurveType::K256Dilithium3,

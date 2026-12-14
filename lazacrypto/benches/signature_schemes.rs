@@ -19,6 +19,8 @@ fn main() {
         CurveType::Ed25519,
         CurveType::K256,
         CurveType::P256,
+        CurveType::P384,
+        CurveType::P521,
         CurveType::Dilithium2,
         CurveType::Dilithium3,
         CurveType::Dilithium5,

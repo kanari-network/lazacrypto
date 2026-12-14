@@ -4,7 +4,7 @@ This is an executable correspondence/spec artifact, not a cryptographic primitiv
 
 ## Lean model
 
-- `LazaCrypto/Curves.lean`: `CurveType` (all 15 Rust variants incl. ML-KEM 512/768/1024), tags/parse (incl. `ML-KEM-*` aliases), classification, security level, signing/keygen capability flags; tag injectivity and classification-partition theorems.
+- `LazaCrypto/Curves.lean`: `CurveType` (all 17 Rust variants incl. ML-KEM 512/768/1024 and P-384/P-521), tags/parse (incl. `ML-KEM-*` aliases), classification, security level, signing/keygen capability flags; tag injectivity and classification-partition theorems.
 - `LazaCrypto/Policy.lean`: `CryptoPolicy` (`classicalAllowed`, `hybridOrPqOnly`, `pqOnly`), allow/reject theorems, permissiveness order (`PermitsLE`) with transitivity and quantum-resistance monotonicity, and the `pqOnly` characterization (`allows ↔ postQuantum ∧ ¬hybrid`).
 - `LazaCrypto/Dispatch.lean`: verify/sign route model (incl. `kemEncapsulationOnly` route and `rejectedKemKey` sign route) with full route characterizations (`route = X ↔ classification predicate`).
 - `LazaCrypto/TaggedAddress.lean`: canonical tagged-address render/parse model (render/parse roundtrip proof still pending a `splitOn`-append lemma).

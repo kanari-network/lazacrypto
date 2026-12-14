@@ -109,6 +109,12 @@ pub enum CurveType {
     /// Secp256r1 curve (NIST P-256)
     P256,
 
+    /// Secp384r1 curve (NIST P-384)
+    P384,
+
+    /// Secp521r1 curve (NIST P-521)
+    P521,
+
     /// Ed25519 curve (modern, fast signature scheme)
     Ed25519,
 
@@ -168,6 +174,8 @@ impl fmt::Display for CurveType {
         match self {
             CurveType::K256 => write!(f, "K256"),
             CurveType::P256 => write!(f, "P256"),
+            CurveType::P384 => write!(f, "P384"),
+            CurveType::P521 => write!(f, "P521"),
             CurveType::Ed25519 => write!(f, "Ed25519"),
             CurveType::Dilithium2 => write!(f, "Dilithium2"),
             CurveType::Dilithium3 => write!(f, "Dilithium3"),
@@ -195,6 +203,8 @@ impl std::str::FromStr for CurveType {
         match s {
             "K256" => Ok(CurveType::K256),
             "P256" => Ok(CurveType::P256),
+            "P384" => Ok(CurveType::P384),
+            "P521" => Ok(CurveType::P521),
             "Ed25519" => Ok(CurveType::Ed25519),
             "Dilithium2" => Ok(CurveType::Dilithium2),
             "Dilithium3" => Ok(CurveType::Dilithium3),
@@ -241,6 +251,8 @@ impl CurveType {
     pub fn security_level(&self) -> u8 {
         match self {
             CurveType::K256 | CurveType::P256 => 3,
+            CurveType::P384 => 4,
+            CurveType::P521 => 5,
             CurveType::Ed25519 => 3,
             CurveType::Dilithium2 => 4,
             CurveType::Dilithium3 => 5,
@@ -372,6 +384,8 @@ pub fn generate_keypair(curve_type: CurveType) -> Result<KeyPair, KeyError> {
     match curve_type {
         CurveType::K256 => classical::generate_k256_keypair(),
         CurveType::P256 => classical::generate_p256_keypair(),
+        CurveType::P384 => classical::generate_p384_keypair(),
+        CurveType::P521 => classical::generate_p521_keypair(),
         CurveType::Ed25519 => classical::generate_ed25519_keypair(),
         CurveType::Dilithium2 => pqc::generate_dilithium2_keypair(),
         CurveType::Dilithium3 => pqc::generate_dilithium3_keypair(),
@@ -416,6 +430,17 @@ pub fn keypair_from_seed(seed: &[u8], curve_type: CurveType) -> Result<KeyPair, 
         CurveType::P256 => {
             let s = mnemonic::derive_classical_seed(seed, "P256");
             classical::keypair_from_p256_raw(s.as_ref(), false)
+        }
+        CurveType::P384 => {
+            let s = mnemonic::derive_mnemonic_seed(seed, "P384", 48);
+            classical::keypair_from_p384_raw(s.as_ref(), false)
+        }
+        CurveType::P521 => {
+            // 66-byte scalars span 528 bits; mask to 521 bits so the
+            // derived candidate is a valid scalar (see classical.rs).
+            let mut s = mnemonic::derive_mnemonic_seed(seed, "P521", 66);
+            s[0] &= 0x01;
+            classical::keypair_from_p521_raw(&s, false)
         }
         CurveType::Ed25519 => {
             let s = mnemonic::derive_classical_seed(seed, "Ed25519");
@@ -489,6 +514,8 @@ pub fn keypair_from_private_key(
     match curve_type {
         CurveType::K256 => classical::keypair_from_k256_private_key(private_key, raw_private_key),
         CurveType::P256 => classical::keypair_from_p256_private_key(private_key, raw_private_key),
+        CurveType::P384 => classical::keypair_from_p384_private_key(private_key, raw_private_key),
+        CurveType::P521 => classical::keypair_from_p521_private_key(private_key, raw_private_key),
         CurveType::Ed25519 => {
             classical::keypair_from_ed25519_private_key(private_key, raw_private_key)
         }

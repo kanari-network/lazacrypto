@@ -7,6 +7,8 @@ namespace LazaCrypto
 inductive CurveType where
   | K256
   | P256
+  | P384
+  | P521
   | Ed25519
   | Dilithium2
   | Dilithium3
@@ -25,6 +27,8 @@ deriving DecidableEq, Repr
 def CurveType.tag : CurveType -> String
   | .K256 => "K256"
   | .P256 => "P256"
+  | .P384 => "P384"
+  | .P521 => "P521"
   | .Ed25519 => "Ed25519"
   | .Dilithium2 => "Dilithium2"
   | .Dilithium3 => "Dilithium3"
@@ -42,6 +46,8 @@ def CurveType.tag : CurveType -> String
 def CurveType.parseTag? : String -> Option CurveType
   | "K256" => some .K256
   | "P256" => some .P256
+  | "P384" => some .P384
+  | "P521" => some .P521
   | "Ed25519" => some .Ed25519
   | "Dilithium2" => some .Dilithium2
   | "Dilithium3" => some .Dilithium3
@@ -76,7 +82,7 @@ def CurveType.isHybrid : CurveType -> Bool
   | _ => false
 
 def CurveType.isClassical : CurveType -> Bool
-  | .K256 | .P256 | .Ed25519 => true
+  | .K256 | .P256 | .P384 | .P521 | .Ed25519 => true
   | _ => false
 
 def CurveType.isZkLogin : CurveType -> Bool
@@ -89,6 +95,8 @@ def CurveType.isMlKem : CurveType -> Bool
 
 def CurveType.securityLevel : CurveType -> Nat
   | .K256 | .P256 | .Ed25519 => 3
+  | .P384 => 4
+  | .P521 => 5
   | .Dilithium2 => 4
   | .Dilithium3 | .Dilithium5 | .SphincsPlusSha256Robust => 5
   | .Falcon512 => 1
@@ -180,7 +188,7 @@ theorem tag_injective {c₁ c₂ : CurveType} : c₁.tag = c₂.tag -> c₁ = c�
 theorem hybrid_not_classical (c : CurveType) : c.isHybrid = true -> c.isClassical = false := by
   cases c <;> simp [CurveType.isHybrid, CurveType.isClassical]
 
-theorem securityLevel_classical (c : CurveType) : c.isClassical = true -> c.securityLevel = 3 := by
+theorem securityLevel_classical (c : CurveType) : c.isClassical = true -> 3 <= c.securityLevel := by
   cases c <;> simp [CurveType.isClassical, CurveType.securityLevel]
 
 theorem securityLevel_mlKem512 : CurveType.MlKem512.securityLevel = 1 := by rfl

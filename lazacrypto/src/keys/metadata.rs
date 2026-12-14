@@ -54,6 +54,8 @@ impl CurveType {
     pub const ALL: &'static [CurveType] = &[
         CurveType::K256,
         CurveType::P256,
+        CurveType::P384,
+        CurveType::P521,
         CurveType::Ed25519,
         CurveType::Dilithium2,
         CurveType::Dilithium3,
@@ -84,7 +86,14 @@ impl CurveType {
     /// Paths are BIP44-shaped labels bound with `Laza-HD-v2` SHAKE256;
     /// no BIP32 scalar derivation is used for any curve.
     pub fn supports_hd_wallet_derivation(&self) -> bool {
-        matches!(self, CurveType::K256 | CurveType::P256 | CurveType::Ed25519)
+        matches!(
+            self,
+            CurveType::K256
+                | CurveType::P256
+                | CurveType::P384
+                | CurveType::P521
+                | CurveType::Ed25519
+        )
     }
 
     /// Algorithm family used for policy and UI grouping.
@@ -104,6 +113,8 @@ impl CurveType {
     pub fn signature_size_hint(&self) -> Option<usize> {
         match self {
             CurveType::K256 | CurveType::P256 => Some(64),
+            CurveType::P384 => Some(96),
+            CurveType::P521 => Some(132),
             CurveType::Ed25519 => Some(64),
             CurveType::Dilithium2 => Some(2_420),
             CurveType::Dilithium3 => Some(3_309),
@@ -123,6 +134,8 @@ impl CurveType {
     pub fn public_key_size_hint(&self) -> Option<usize> {
         match self {
             CurveType::K256 | CurveType::P256 => Some(65),
+            CurveType::P384 => Some(97),
+            CurveType::P521 => Some(133),
             CurveType::Ed25519 => Some(32),
             CurveType::Dilithium2 => Some(1_312),
             CurveType::Dilithium3 => Some(1_952),
@@ -147,6 +160,7 @@ impl CurveType {
             CurveType::Dilithium2 => Some(2),
             CurveType::K256
             | CurveType::P256
+            | CurveType::P384
             | CurveType::Ed25519
             | CurveType::Dilithium3
             | CurveType::MlKem768
@@ -155,6 +169,7 @@ impl CurveType {
             CurveType::Dilithium5
             | CurveType::SphincsPlusSha256Robust
             | CurveType::FnDsa1024
+            | CurveType::P521
             | CurveType::MlKem1024 => Some(5),
             // Session identity: no NIST level; unknown rather than misleading.
             CurveType::ZkLogin => None,
@@ -164,7 +179,9 @@ impl CurveType {
     /// Primary recommended usage profile.
     pub fn usage_profile(&self) -> UsageProfile {
         match self {
-            CurveType::K256 | CurveType::P256 => UsageProfile::Interoperability,
+            CurveType::K256 | CurveType::P256 | CurveType::P384 | CurveType::P521 => {
+                UsageProfile::Interoperability
+            }
             CurveType::Ed25519 => UsageProfile::HotWallet,
             CurveType::Dilithium3
             | CurveType::FnDsa1024

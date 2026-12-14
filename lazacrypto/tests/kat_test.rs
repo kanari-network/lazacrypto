@@ -38,6 +38,8 @@ const KAT_MNEMONICS: &[&str] = &[
 const KAT_CURVES: &[CurveType] = &[
     CurveType::K256,
     CurveType::P256,
+    CurveType::P384,
+    CurveType::P521,
     CurveType::Ed25519,
     CurveType::Dilithium2,
     CurveType::Dilithium3,

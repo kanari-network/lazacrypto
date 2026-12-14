@@ -24,6 +24,8 @@ use crate::{
         },
         k256::{sign_message_k256, verify_signature_k256},
         p256::{sign_message_p256, verify_signature_p256},
+        p384::{sign_message_p384, verify_signature_p384},
+        p521::{sign_message_p521, verify_signature_p521},
         sphincs::{sign_message_sphincs, verify_signature_sphincs},
     },
 };
@@ -40,6 +42,8 @@ pub mod k256;
 pub(crate) mod ml_dsa_provider;
 pub(crate) mod ml_kem_provider;
 pub mod p256;
+pub mod p384;
+pub mod p521;
 pub mod rs256;
 pub mod secp256k1_helpers;
 #[cfg(feature = "slh-dsa")]
@@ -114,6 +118,8 @@ pub fn sign_message(
     match curve_type {
         CurveType::K256 => sign_message_k256(raw_key, message),
         CurveType::P256 => sign_message_p256(raw_key, message),
+        CurveType::P384 => sign_message_p384(raw_key, message),
+        CurveType::P521 => sign_message_p521(raw_key, message),
         CurveType::Ed25519 => sign_message_ed25519(raw_key, message),
         // Preserve full formatted keys for hybrid/PQC curves. Their prefixes carry
         // provider and packing metadata that must not be stripped by this dispatcher.
@@ -179,6 +185,8 @@ pub fn verify_signature_with_curve(
     match curve_type {
         CurveType::K256 => verify_signature_k256(address_hex, message, signature),
         CurveType::P256 => verify_signature_p256(address_hex, message, signature),
+        CurveType::P384 => verify_signature_p384(address_hex, message, signature),
+        CurveType::P521 => verify_signature_p521(address_hex, message, signature),
         CurveType::Ed25519 => verify_signature_ed25519(address_hex, message, signature),
         // For hybrid K256+Dilithium3, verify using the classical K256 public key part when provided
         CurveType::K256Dilithium3 => verify_k256dilithium3(address_hex, message, signature),
@@ -233,6 +241,8 @@ pub fn verify_signature_with_keypair(
     match curve_type {
         CurveType::K256 => verify_signature_k256(classical_pub, message, signature),
         CurveType::P256 => verify_signature_p256(classical_pub, message, signature),
+        CurveType::P384 => verify_signature_p384(classical_pub, message, signature),
+        CurveType::P521 => verify_signature_p521(classical_pub, message, signature),
         CurveType::Ed25519 => verify_signature_ed25519(classical_pub, message, signature),
 
         CurveType::K256Dilithium3 => {

@@ -13,7 +13,7 @@ inductive VerifyRoute where
 deriving DecidableEq, Repr
 
 def CurveType.verifyRoute : CurveType -> VerifyRoute
-  | .K256 | .P256 | .Ed25519 => .classicalEcdsaOrEd25519
+  | .K256 | .P256 | .P384 | .P521 | .Ed25519 => .classicalEcdsaOrEd25519
   | .K256Dilithium3 | .Ed25519Dilithium3 => .hybrid
   | .Dilithium2 | .Dilithium3 | .Dilithium5 | .SphincsPlusSha256Robust | .Falcon512 | .Falcon1024 => .purePqc
   | .MlKem512 | .MlKem768 | .MlKem1024 => .kemEncapsulationOnly

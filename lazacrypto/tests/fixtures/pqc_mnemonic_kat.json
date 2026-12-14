@@ -20,6 +20,24 @@
   {
     "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
     "seed_hex": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "curve": "P384",
+    "address": "0xe43a62dd5cebed4b61a3c7b01c810f987e3bf98625a20dee7fadbbae02bf4c42",
+    "public_key": "c4d4503f4754d10b71043b0f1de50e070191719735ddb5caf5e3a6eb0e9ece44580d18e17efcd29f872c36feb7f0486326d0910bc90844504fc338b2a4caf6c5ef55677692a9438ecfe0dcff1f22d1d5a3d2913813635719ed2183bf1ab78eb7",
+    "private_key": "lazamacro8e2160cd15c05b7e075c6e4a71e9a5521ff2ba0325d0c1dfafa97d68d934ba9aa04bdfdcf3c1bd6b04e50943d62e4747",
+    "pqc_public_key": null
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "seed_hex": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
+    "curve": "P521",
+    "address": "0x2e757bc363770af8985a75ce27c6e89d7d1dfe2d55cde8eb0d662a19f8180185",
+    "public_key": "014bc678a1bc2b5177b67b71e4dad1fd86ac7fa88c86abb653057df3c7ef2d676bcfc21de45b4c67142c241c76629b80d517ed4e57f913dd1101e543b7a28ab16709007168e39359e00b7f0c4e564e7d4f699483d35a4e5469a7f50f7a99158f5c4a8d4698549f4835b4a393c824336b3a62430da41c3f205768e73b8977f5c54f8dd5ec",
+    "private_key": "lazamacro01d85a8b6eff3533291f485d75be1a1698b0600ea5f11a4ecc4517bb15c2a6e573e0501f9758c91b280c13525aa968f155730a05b1323557ec6aba42919aa1809170",
+    "pqc_public_key": null
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+    "seed_hex": "5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4",
     "curve": "Ed25519",
     "address": "0x52b1112c1f35c6ad71ec2fb916c77164ff6e5b0abf295e539a45a5ce1a8f5bed",
     "public_key": "e05269eb37d0c66b2598b8a6dc124ae644c4eb3bb6eb5ce4ad315d7f631b2c88",
@@ -114,6 +132,24 @@
     "address": "0xc030c8946dc3457e9f2d7f36524b97abf49293f926e0561940ef867beae51021",
     "public_key": "bcc771832938d2b248301baab4763b7ae10f035497737b726ee74e76e96f218aaa06f9d8114b04f58a3c436044ac8ae752770f1a41ee4ba29dead7174db742cf",
     "private_key": "lazamacro786f0e246fcc6caeb3c63ecfd9648327515cc3362c4bfd89f8f85d0a116c807b",
+    "pqc_public_key": null
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art",
+    "seed_hex": "408b285c123836004f4b8842c89324c1f01382450c0d439af345ba7fc49acf705489c6fc77dbd4e3dc1dd8cc6bc9f043db8ada1e243c4a0eafb290d399480840",
+    "curve": "P384",
+    "address": "0xb500e611f6c0d69a3ce83052aa0b89623cbc8f2d67d3d667523331fcbfc8e851",
+    "public_key": "35a5882c60bec50e060e8d3af2873f764eafbc1cc6e0eda5320eeeb1d121e57ef4ddbe99ba0c4c73dcf3006f1c0442d6b035903618103755c767ca4989c47291654507e478ec869e9abacd41010fdd568d83df5f169e60bac457d9f63ff0c7aa",
+    "private_key": "lazamacro70bcdd7cb36b9c635fe562219d5ce14277a1c3ac71b64898ef7103f85e2b7858ae9af5d1b385f1b99090fb1e841cd780",
+    "pqc_public_key": null
+  },
+  {
+    "mnemonic": "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art",
+    "seed_hex": "408b285c123836004f4b8842c89324c1f01382450c0d439af345ba7fc49acf705489c6fc77dbd4e3dc1dd8cc6bc9f043db8ada1e243c4a0eafb290d399480840",
+    "curve": "P521",
+    "address": "0xd882adf0d9a2507a6dbf7d809c623f7504a92cebc3263fa0983f83095bf39a3b",
+    "public_key": "00f1a2e6a30092ed5ac3d3734d0c0b7d622584fd00e4920ab88b3f61f9e73ae86c4670c6b85bac7f445e774425ec6be277a7610077600b745cf7e3f2fac9c644127a0087e6b1b0f79f58602bb7d0f21f2833ccd614e61283cf21ed68e8e57750ccb7654f184900825809175a5f49f3aab75b360db5f3cd318386818d3af1810d1c7ab111",
+    "private_key": "lazamacro01d26054eb32d7216e864cb5824407f6ed665071315d9c8a873c3be2ad34dd284d21ca95d456d827a338e080bd3dcfb61b1dcb79b9befb40a0f02c9205654eb32948",
     "pqc_public_key": null
   },
   {

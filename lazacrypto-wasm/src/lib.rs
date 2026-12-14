@@ -75,7 +75,7 @@ fn parse_curve(name: Option<&str>) -> Result<CurveType, String> {
     let name = name.filter(|s| !s.is_empty()).unwrap_or("K256Dilithium3");
     CurveType::from_str(name).map_err(|_| {
         format!(
-            "unknown curve '{name}' (valid: K256, P256, Ed25519, Dilithium2, \
+            "unknown curve '{name}' (valid: K256, P256, P384, P521, Ed25519, Dilithium2, \
              Dilithium3, Dilithium5, SphincsPlusSha256Robust, Falcon512, \
              Falcon1024, MlKem512, MlKem768, MlKem1024, Ed25519Dilithium3, \
              K256Dilithium3)"
