@@ -2,9 +2,21 @@
 
 Cryptographic primitives:
 
-- `hashs` — SHA2/SHA3/SHAKE, BLAKE2/3, Keccak, RIPEMD, Argon2id password hashing/KDF
+- `hashs` — SHA2/SHA3/SHAKE, BLAKE2/3, Keccak, RIPEMD, Argon2id password hashing/KDF, HMAC + HKDF (all hash sizes)
 - `keys` — classical/PQC/hybrid key generation, formats & prefixes, mnemonic handling, KEM types
-- `signatures` — Ed25519, secp256k1, P-256, RSA, ML-DSA, SLH-DSA, FN-DSA, ML-KEM providers, hybrid schemes, batch verification, Groth16 public inputs, zkLogin (JWT/JWKS parsing, address derivation, authenticator)
+- `signatures` — Ed25519, secp256k1, P-256/P-384/P-521, RSA, ML-DSA, SLH-DSA, FN-DSA, ML-KEM providers, hybrid schemes, batch verification, Groth16 public inputs, zkLogin (JWT/JWKS parsing, address derivation, authenticator)
+
+## Why split out of kanari-crypto?
+
+This code originated as `kanari-crypto` inside kanari-sdk and was
+split out so the cryptographic primitives can evolve independently
+of the SDK: develop, test, and release the crypto layer on its own
+cadence, and reuse it from other consumers (CLI, WASM/web apps,
+other services) without dragging SDK product concerns (keystore,
+wallet, backup, audit log) along. Compatibility-critical wire
+formats are preserved (or accepted in legacy form on import — see
+the Compatibility note below) so the split does not strand keys
+produced before it.
 
 ## Repository layout
 
@@ -14,8 +26,10 @@ Cryptographic primitives:
 - `lazacrypto-cli/` — CLI crate
 - `AUDIT.md` — internal security audit findings, closure status, and accepted risks (`.cargo/audit.toml` holds the matching `cargo audit` exceptions)
 
-Dependency versions are pinned directly in this crate's `Cargo.toml`
-(no workspace inheritance).
+Shared dependency versions for the satellite crates
+(`lazacrypto-derive`, `lazacrypto-cli`, `lazacrypto-wasm`) are
+declared once in the root `[workspace.dependencies]`; the core
+`laza-crypto` crate pins its own dependency list directly.
 
 ## Compatibility note
 

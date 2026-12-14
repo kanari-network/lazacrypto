@@ -6,6 +6,14 @@ versioning follows SemVer once released (pre-1.0, APIs may change).
 
 ## [Unreleased]
 
+### Added
+
+- HMAC (RFC 2104) and HKDF (RFC 5869) in `hashs::hmac`, covering every
+  fixed-output hash in the crate (SHA-2 all sizes, SHA-3, Keccak,
+  BLAKE2b/s, BLAKE3, RIPEMD-160) with named convenience wrappers.
+  Test vectors cross-checked against RFC 4231/5869 and Python's
+  stdlib `hmac`/`hashlib`.
+
 ### Changed
 
 - Replaced the `secp256k1` C-FFI dependency with `k256` (already a

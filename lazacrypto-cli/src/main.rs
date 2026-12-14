@@ -316,7 +316,15 @@ fn cmd_keygen(curve: String, to_file: Option<String>) -> Result<ExitCode, String
             json_escape(&kp.address),
             json_escape(&kp.tagged_address()),
         );
-        std::fs::write(&path, json).map_err(|e| format!("writing {path}: {e}"))?;
+        // Create with 0600 from the start on Unix (no window where the
+        // secret-bearing file exists with default permissions).
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create(true).truncate(true);
+        #[cfg(unix)]
+        options.mode(0o600);
+        let mut file = options.open(&path).map_err(|e| format!("writing {path}: {e}"))?;
+        use std::io::Write as _;
+        file.write_all(json.as_bytes()).map_err(|e| format!("writing {path}: {e}"))?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;

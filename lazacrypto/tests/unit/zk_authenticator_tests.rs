@@ -19,6 +19,21 @@ fn fixture_ephemeral() -> (Vec<u8>, Vec<u8>) {
     (kp.public_bytes(), sig)
 }
 
+#[test]
+fn jwt_auth_debug_redacts_salt() {
+    let auth = JwtAuth {
+        jwt: "header.payload.sig".to_string(),
+        jwks: fixture_jwks(),
+        iss: ISS_GOOGLE.to_string(),
+        aud: TEST_AUD.to_string(),
+        randomness: [1u8; 32],
+        salt: [0xABu8; 32],
+    };
+    let rendered = format!("{auth:?}");
+    assert!(rendered.contains("**REDACTED**"), "salt must be redacted: {rendered}");
+    assert!(!rendered.contains("salt: [171"), "Debug output leaked the zkLogin salt");
+}
+
 /// Serializes tests that install the process-global admission policy.
 static POLICY_TEST_MUTEX: std::sync::Mutex<()> = std::sync::Mutex::new(());
 

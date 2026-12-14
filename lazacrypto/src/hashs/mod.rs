@@ -4,6 +4,7 @@
 pub mod argon2;
 pub mod blake2;
 pub mod blake3;
+pub mod hmac;
 pub mod keccak;
 pub mod ripemd;
 pub mod sha2;
@@ -19,6 +20,11 @@ pub use blake3::{
     hash_data_blake3, hash_data_blake3_array, hash_data_blake3_chunks,
     hash_data_blake3_chunks_array, hash_data_blake3_derive_key, hash_data_blake3_keyed,
     hash_data_blake3_keyed_chunks, hash_data_blake3_xof, hash_data_blake3_xof_chunks,
+};
+pub use hmac::{
+    HmacError, hkdf, hkdf_expand, hkdf_extract, hmac_sha2_224, hmac_sha2_256, hmac_sha2_384,
+    hmac_sha2_512, hmac_sha2_512_224, hmac_sha2_512_256, hmac_sha3_256, hmac_sha3_512,
+    hmac_with_algorithm,
 };
 pub use keccak::{
     hash_data_keccak256, hash_data_keccak256_chunks, hash_data_keccak384,

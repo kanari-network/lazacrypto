@@ -12,15 +12,19 @@ review, **not** an independent external audit.
 | # | Finding | Resolution |
 |---|---------|------------|
 | M1 | `LazaSigningKey` derived `Debug`, printing the private key via `{:?}` (also reachable through `LazaKeyPair`) | Manual `Debug` impl redacting the secret (`**REDACTED**`), mirroring `keys::KeyPair`; regression test `signing_key_debug_redacts_secret` |
+| M2 | `JwtAuth` derived `Debug`, rendering the zkLogin `salt` (the unlinkability secret) into logs | Manual `Debug` impl redacting `salt`; regression test `jwt_auth_debug_redacts_salt`. Also: CLI keygen `--to-file` now creates the file with `0600` from the start (no world-readable window), and HMAC pads are zeroized after use. |
 | L1 | fn-dsa OS-RNG bridge panics on entropy failure (`fn_dsa_provider.rs` `fill_bytes`) | Pre-flight `ensure_os_rng()` probe at the start of OS-random keygen/sign returns a recoverable `SignatureError` instead of reaching the panic path. Residual: a failure *during* an operation still panics — unavoidable through fn-dsa's infallible RNG trait, and only in an already-broken entropy environment. Accepted. |
 | L2 | `cargo audit` warnings: unmaintained `chrono`, `derivative` (transitive) | Recorded per-ID in `.cargo/audit.toml` with rationale (0 vulnerabilities; `derivative` is compile-time-only via ark-crypto-primitives); plain `cargo audit` now exits clean. Revisit when the dependency graph changes. |
+| L3 | `verify_password` accepted PHC strings with unbounded Argon2 parameters (crafted `m=`/`t=` could force huge allocation/CPU) | PHC parameter caps enforced before verification (m ≤ 256 MiB, t ≤ 12, p ≤ 16 — generous multiples of the production profile); regression test with tampered parameter strings. |
 
 ## Accepted by design (no change)
 
-- CLI prints private keys to stdout on `keygen`/`from-mnemonic` and
-  accepts `--private-key` via argv (visible in process listings/shell
-  history). Convenience trade-off for a local CLI; a stderr warning is
-  printed whenever a private key is displayed.
+- CLI prints private keys to stdout on `keygen`/`from-mnemonic` by
+  default and accepts `--private-key` via argv (visible in process
+  listings/shell history). Secure alternatives exist and are
+  preferred: `--private-key-env` / `--private-key-file` for
+  `sign`/`address`, `keygen --to-file` (0600) instead of stdout, and
+  a stderr warning whenever a private key is displayed.
 - Legacy `kanari*` key prefixes remain accepted on import (never
   emitted) as the migration path from pre-rename keys.
 - K256/P256 verification accepts several public-key encodings

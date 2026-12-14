@@ -22,6 +22,8 @@
 //! recovered `0x` address, which the caller MUST compare against the
 //! transaction sender.
 
+use std::fmt;
+
 use crate::SignatureError;
 use crate::signatures::zklogin::{
     EphemeralKeypair, JwksDocument, compute_nonce, derive_zklogin_address_v2, verify_jwt_with_jwks,
@@ -72,7 +74,7 @@ mod hex_fixed {
 }
 
 /// Linkable authenticator: full JWT travels with the transaction.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct JwtAuth {
     /// Compact JWT.
     pub jwt: String,
@@ -88,6 +90,21 @@ pub struct JwtAuth {
     /// Address salt from the login session.
     #[serde(with = "hex_fixed")]
     pub salt: [u8; 32],
+}
+
+impl fmt::Debug for JwtAuth {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Salt is the zkLogin unlinkability secret: never render it
+        // (Debug output routinely lands in logs).
+        f.debug_struct("JwtAuth")
+            .field("jwt", &self.jwt)
+            .field("jwks", &self.jwks)
+            .field("iss", &self.iss)
+            .field("aud", &self.aud)
+            .field("randomness", &self.randomness)
+            .field("salt", &"**REDACTED**")
+            .finish()
+    }
 }
 
 /// Proof authenticator: Groth16 proof plus the public nonce randomness needed
