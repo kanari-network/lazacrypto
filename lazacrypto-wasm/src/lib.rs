@@ -425,6 +425,6 @@ mod tests {
     fn derive_seed_matches_reference_vector() {
         let seed_hex: String = (0u8..64).map(|b| format!("{b:02x}")).collect();
         let out = derive_seed_hex_impl(&seed_hex, "K256", None).unwrap();
-        assert_eq!(out, "15d524df8f39721624b3f2a1d6b8407b20030e79ff6220e838000cd4db767048");
+        assert_eq!(out, "8bb42198bd794fdf3003ee5ceb6765ddc20d257a506e80cd9cdba2383f9a1b8a");
     }
 }

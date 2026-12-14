@@ -8,9 +8,11 @@ Cryptographic primitives:
 
 ## Why split out of kanari-crypto?
 
-This code originated as `kanari-crypto` inside kanari-sdk and was
-split out so the cryptographic primitives can evolve independently
-of the SDK: develop, test, and release the crypto layer on its own
+This code was developed out of `kanari-crypto` (inside kanari-sdk)
+into `laza-crypto`. The kanari-crypto lineage has been in active
+development and use (via kanari-sdk) for over three years; the split
+lets the cryptographic primitives evolve independently of the SDK:
+develop, test, and release the crypto layer on its own
 cadence, and reuse it from other consumers (CLI, WASM/web apps,
 other services) without dragging SDK product concerns (keystore,
 wallet, backup, audit log) along. Compatibility-critical wire
@@ -37,5 +39,7 @@ Private keys are formatted with `lazamacro*` prefixes (e.g. `lazamacro`,
 `lazamacroslh`, `lazamacrohybrid`). The legacy pre-rename `kanari*`
 prefixes are no longer emitted but are still accepted on import, so
 keys formatted before the rename remain valid and are re-formatted
-with the new prefix. Derivation domain-separation strings are
-intentionally unchanged. See `lazacrypto/src/keys/format.rs`.
+with the new prefix. The mnemonic derivation domain is `Laza-Mnemonic` (breaking vs. the
+pre-rename derivation: mnemonic-derived keys change; stored private
+keys are unaffected). See
+`lazacrypto/src/keys/format.rs` and `lazacrypto-derive/src/lib.rs`.

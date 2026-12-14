@@ -12,7 +12,7 @@
 //! ("abandon ..." family). They MUST NOT be used with real funds; they exist
 //! here solely so that derived keys are reproducible reference values.
 //!
-//! Every entry uses the unified `Laza-Mnemonic-v2` domain with a per-curve
+//! Every entry uses the unified `Laza-Mnemonic` domain with a per-curve
 //! label; no legacy v1 domain remains. Do not regenerate this fixture casually:
 //! changing a domain changes every derived address and requires a coordinated
 //! wallet migration.

@@ -12,7 +12,7 @@
 //! and legacy BIP32 scalars are never reused as private keys:
 //!
 //! ```text
-//! sub_seed = SHAKE256("Kanari-Mnemonic-v2" || 0x00 || label || 0x00 || bip39_seed)
+//! sub_seed = SHAKE256("Laza-Mnemonic" || 0x00 || label || 0x00 || bip39_seed)
 //! ```
 //!
 //! `label` is the canonical curve/algorithm name. Hybrid classical halves
@@ -21,16 +21,19 @@
 //! left in production. Any future construction change must bump the
 //! domain string so old and new derivations can never collide.
 //!
-//! Compatibility: the domain string below predates the `laza-crypto`
-//! rename and is intentionally unchanged, so seeds derived before the
-//! split still derive to identical keys.
+//! Compatibility: this domain string defines the current derivation.
+//! Changing it is a breaking derivation change: the same
+//! mnemonic/seed would derive different keys for every curve. Keys
+//! already stored in formatted private-key form are unaffected; only
+//! mnemonic/seed-derived keys change.
 
 use zeroize::Zeroizing;
 
 /// Single domain separator for all mnemonic-to-key derivations.
 ///
-/// Bump to `-v3` if the derivation construction ever changes.
-pub const MNEMONIC_DOMAIN: &str = "Kanari-Mnemonic-v2";
+/// Any future change to this string is a breaking derivation change:
+/// regenerate the KAT fixture and coordinate wallet migration.
+pub const MNEMONIC_DOMAIN: &str = "Laza-Mnemonic";
 
 /// SHAKE256 over multiple input chunks with custom output length.
 /// Output is capped at 1 MiB to prevent OOM (mirrors `laza-crypto`'s
@@ -81,8 +84,8 @@ mod tests {
     // Reference vectors computed independently with a standard SHAKE256
     // implementation (Python `hashlib.shake_256`) over
     // `MNEMONIC_DOMAIN || 0x00 || label || 0x00 || bip39_seed`.
-    // These lock byte-compatibility with the pre-split implementation
-    // that lived in `laza-crypto::keys::mnemonic`.
+    // These lock the current derivation byte-for-byte (see the
+    // crate-level compatibility note).
     const SEED: [u8; 64] = [
         0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
         25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
@@ -92,9 +95,9 @@ mod tests {
     #[test]
     fn classical_seed_matches_reference_vector() {
         let expected: [u8; 32] = [
-            0x15, 0xd5, 0x24, 0xdf, 0x8f, 0x39, 0x72, 0x16, 0x24, 0xb3, 0xf2, 0xa1, 0xd6, 0xb8,
-            0x40, 0x7b, 0x20, 0x03, 0x0e, 0x79, 0xff, 0x62, 0x20, 0xe8, 0x38, 0x00, 0x0c, 0xd4,
-            0xdb, 0x76, 0x70, 0x48,
+            0x8b, 0xb4, 0x21, 0x98, 0xbd, 0x79, 0x4f, 0xdf, 0x30, 0x03, 0xee, 0x5c, 0xeb, 0x67,
+            0x65, 0xdd, 0xc2, 0x0d, 0x25, 0x7a, 0x50, 0x6e, 0x80, 0xcd, 0x9c, 0xdb, 0xa2, 0x38,
+            0x3f, 0x9a, 0x1b, 0x8a,
         ];
         assert_eq!(&*derive_classical_seed(&SEED, "K256"), &expected);
     }
@@ -102,9 +105,9 @@ mod tests {
     #[test]
     fn mnemonic_seed_matches_reference_vector() {
         let expected: [u8; 32] = [
-            0xb4, 0xb1, 0xc8, 0xef, 0x58, 0x07, 0xc7, 0xfc, 0x56, 0x10, 0x56, 0xba, 0x24, 0x1b,
-            0x71, 0xcc, 0x5c, 0xdb, 0xb4, 0x42, 0xd5, 0x3c, 0x61, 0xab, 0x93, 0x56, 0xd0, 0x39,
-            0x14, 0xb2, 0x10, 0x48,
+            0x7a, 0x65, 0xb8, 0x85, 0x1a, 0x6f, 0xff, 0x8c, 0x0c, 0xb5, 0x42, 0x6f, 0x81, 0x31,
+            0x7a, 0x53, 0xdb, 0x82, 0x0d, 0xdf, 0x48, 0x18, 0xe8, 0x39, 0x34, 0x6c, 0xf7, 0xcf,
+            0x46, 0x67, 0x22, 0x59,
         ];
         assert_eq!(&*derive_mnemonic_seed(&SEED, "ML-DSA-65", 32), &expected);
     }

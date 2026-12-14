@@ -8,8 +8,8 @@
 //! derivation logic can be reused and audited independently of
 //! `laza-crypto`. The functions are re-exported here with their original
 //! `pub(super)` visibility so existing call sites (`keys.rs`,
-//! `keys::hybrid`) are unchanged, and output remains byte-identical to
-//! the pre-split implementation (the `Kanari-Mnemonic-v2` domain string
-//! is unchanged).
+//! `keys::hybrid`) are unchanged, and output remains identical to
+//! the `lazacrypto-derive` implementation (domain `Laza-Mnemonic`;
+//! see that crate for the breaking-change note).
 
 pub(super) use lazacrypto_derive::{derive_classical_seed, derive_mnemonic_seed};

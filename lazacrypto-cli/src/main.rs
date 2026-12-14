@@ -130,7 +130,7 @@ enum Command {
         message: Vec<String>,
     },
     /// Domain-separated sub-seed derivation from lazacrypto-derive
-    /// (SHAKE256, domain `Kanari-Mnemonic-v2`). Prints hex.
+    /// (SHAKE256, domain `Laza-Mnemonic`). Prints hex.
     DeriveSeed {
         /// Derivation label, e.g. K256 or ML-DSA-65.
         #[arg(long, value_name = "LABEL", required = true)]

@@ -16,6 +16,10 @@ versioning follows SemVer once released (pre-1.0, APIs may change).
 
 ### Changed
 
+- Renamed the mnemonic derivation domain to `Laza-Mnemonic`
+  (**breaking**: mnemonic/seed-derived keys change for every curve;
+  stored private keys are unaffected). KAT fixture regenerated for
+  the new domain.
 - Replaced the `secp256k1` C-FFI dependency with `k256` (already a
   dependency) for ECDSA public-key recovery and BIP-340 Schnorr
   verification in `signatures::secp256k1_helpers`. The helpers now

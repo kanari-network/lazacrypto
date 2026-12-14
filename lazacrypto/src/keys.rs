@@ -45,7 +45,7 @@
 //! [`keypair_from_seed`].
 //!
 //! - Every curve derives a domain-separated sub-seed with
-//!   `SHAKE256("Kanari-Mnemonic-v2" || 0x00 || label || 0x00 || bip39_seed)`.
+//!   `SHAKE256("Laza-Mnemonic" || 0x00 || label || 0x00 || bip39_seed)`.
 //!   No v1 domain, raw BIP39 bytes, or legacy BIP32 scalar is reused.
 //! - The classical half of a hybrid key uses the same label as the standalone
 //!   classical key, so both reproduce identically from one mnemonic while the
