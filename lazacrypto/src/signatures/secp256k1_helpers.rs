@@ -8,6 +8,7 @@
 //! module stays focused on `sign_message_k256` / `verify_signature_k256`.
 
 use k256::{PublicKey as K256PublicKey, elliptic_curve::sec1::ToSec1Point};
+#[cfg(not(target_arch = "wasm32"))]
 use secp256k1::{
     Message as SecpMessage, XOnlyPublicKey,
     ecdsa::{RecoverableSignature as SecpRecoverableSignature, RecoveryId as SecpRecoveryId},
@@ -45,6 +46,7 @@ pub fn has_valid_sec1_pubkey_shape(public_key: &[u8]) -> bool {
 /// `r || s || v` signature over a 32-byte digest.
 ///
 /// `v` accepts `0..=3` only.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn recover_secp256k1_public_key(
     signature: &[u8],
     msg_hash: &[u8],
@@ -81,6 +83,15 @@ pub fn recover_secp256k1_public_key(
     Ok(public_key.serialize().to_vec())
 }
 
+/// `wasm32` stub: the `secp256k1-sys` C FFI is unavailable on wasm targets.
+#[cfg(target_arch = "wasm32")]
+pub fn recover_secp256k1_public_key(
+    _signature: &[u8],
+    _msg_hash: &[u8],
+) -> Result<Vec<u8>, ClassicalVerificationError> {
+    Err(ClassicalVerificationError::InvalidRecovery)
+}
+
 /// Decompress a SEC1 public key into its 65-byte `0x04 || X || Y` form.
 pub fn decompress_secp256k1_pubkey(
     public_key: &[u8],
@@ -99,6 +110,7 @@ pub fn decompress_secp256k1_pubkey(
 }
 
 /// Verify a BIP-340 Schnorr signature with a 32-byte x-only public key.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn verify_schnorr_secp256k1(
     public_key: &[u8],
     signature: &[u8],
@@ -114,4 +126,14 @@ pub fn verify_schnorr_secp256k1(
         .map_err(|_| ClassicalVerificationError::InvalidXOnlyPublicKey)?;
     let signature = SchnorrSignature::from_byte_array(signature);
     Ok(signature.verify(&msg32, &public_key).is_ok())
+}
+
+/// `wasm32` stub: the `secp256k1-sys` C FFI is unavailable on wasm targets.
+#[cfg(target_arch = "wasm32")]
+pub fn verify_schnorr_secp256k1(
+    _public_key: &[u8],
+    _signature: &[u8],
+    _msg: &[u8],
+) -> Result<bool, ClassicalVerificationError> {
+    Err(ClassicalVerificationError::InvalidSchnorrSignature)
 }

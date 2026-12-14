@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>lazacrypto-wasm demo — ครบทุกคำสั่ง</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 780px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+  section { border: 1px solid #ddd; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+  h1 { font-size: 1.4rem; }
+  h2 { font-size: 1.05rem; margin-top: 0; }
+  label { display: block; margin: 0.5rem 0 0.25rem; font-weight: 600; }
+  input, select, textarea { width: 100%; box-sizing: border-box; padding: 0.4rem; }
+  button { padding: 0.45rem 1rem; margin-top: 0.6rem; cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: 0.5; }
+  pre { background: #f6f6f6; padding: 0.75rem; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+  .ok { color: #137333; font-weight: 700; }
+  .bad { color: #b3261e; font-weight: 700; }
+  .warn { color: #b3261e; }
+  .row { display: flex; gap: 0.75rem; }
+  .row > div { flex: 1; }
+  .note { color: #555; font-size: 0.9em; }
+</style>
+</head>
+<body>
+<h1>lazacrypto-wasm — เดโมครบทุกคำสั่ง</h1>
+<p id="status">กำลังโหลดโมดูล WASM…</p>
+<p class="warn">หน้านี้เป็นเดโมเท่านั้น อย่าใช้กับ private key จริง และอย่าเก็บ key ลง localStorage แบบ plaintext</p>
+
+<section>
+  <h2>1) Hash</h2>
+  <label for="hashText">ข้อความ</label>
+  <input id="hashText" value="hello" />
+  <label for="hashAlgo">อัลกอริทึม (ทุกตัว)</label>
+  <select id="hashAlgo"></select>
+  <button id="btnHash" disabled>Hash</button>
+  <pre id="hashOut">(ยังไม่ได้ hash)</pre>
+</section>
+
+<section>
+  <h2>2) สร้าง Keypair (keygen)</h2>
+  <label for="curveKeygen">Curve — default: K256Dilithium3</label>
+  <select id="curveKeygen" class="curve-select"></select>
+  <button id="btnKeygen" disabled>สร้าง Keypair</button>
+  <pre id="kpOut">(ยังไม่ได้สร้าง)</pre>
+</section>
+
+<section>
+  <h2>3) Mnemonic — สร้าง phrase</h2>
+  <label for="mnemonicWords">จำนวนคำ</label>
+  <select id="mnemonicWords">
+    <option value="12">12</option>
+    <option value="24">24</option>
+  </select>
+  <button id="btnMnemonic" disabled>สร้าง Mnemonic</button>
+  <pre id="mnemonicOut">(ยังไม่ได้สร้าง)</pre>
+  <button id="btnUsePhrase" disabled>ใช้ phrase นี้ในข้อ 4 →</button>
+</section>
+
+<section>
+  <h2>4) สร้าง Keypair จาก Mnemonic (from-mnemonic)</h2>
+  <label for="phrase">Mnemonic phrase</label>
+  <textarea id="phrase" rows="2"></textarea>
+  <label for="curveFromMnemonic">Curve — default: K256Dilithium3</label>
+  <select id="curveFromMnemonic" class="curve-select"></select>
+  <button id="btnFromMnemonic" disabled>Derive Keypair</button>
+  <pre id="fmOut">(ยังไม่ได้ derive)</pre>
+</section>
+
+<section>
+  <h2>5) ที่อยู่จาก Private Key (address)</h2>
+  <label for="addrPrivate">Private key</label>
+  <input id="addrPrivate" />
+  <label for="curveAddress">Curve — default: K256Dilithium3</label>
+  <select id="curveAddress" class="curve-select"></select>
+  <button id="btnAddress" disabled>ดู Address</button>
+  <pre id="addrOut">(ยังไม่ได้คำนวณ)</pre>
+</section>
+
+<section>
+  <h2>6) เซ็นและตรวจสอบลายเซ็น (sign / verify)</h2>
+  <p>Keypair ปัจจุบัน: <b id="currentKp">(ยังไม่มี — สร้างจากข้อ 2 หรือ 4)</b></p>
+  <label for="signMsg">ข้อความ</label>
+  <input id="signMsg" value="hello world" />
+  <button id="btnSign" disabled>Sign</button>
+  <button id="btnVerify" disabled>Verify</button>
+  <p id="verifyOut"></p>
+  <label>Signature (hex)</label>
+  <pre id="sigOut">(ยังไม่ได้เซ็น)</pre>
+  <p class="note">หมายเหตุ: ML-KEM เซ็นข้อความไม่ได้โดยดีไซน์ (เป็น KEM key สร้าง shared secret) — ถ้า keypair ปัจจุบันเป็น ML-KEM ให้ใช้ข้อ 7 (KEM) แทน ปุ่ม Sign จะแสดง error ของไลบรารีให้</p>
+</section>
+
+<section>
+  <h2>7) ML-KEM — สร้าง Shared Secret (encapsulate / decapsulate)</h2>
+  <p class="note">ใช้กับ keypair ปัจจุบันที่เป็น ML-KEM (MlKem512/768/1024 จากข้อ 2 หรือ 4): ผู้ส่ง encapsulate ไปยัง public key, ผู้รับ decapsulate ด้วย private key จะได้ shared secret ตรงกัน — ciphertext ที่ถูกแก้ไขจะได้ shared secret อื่น (implicit rejection ตาม FIPS 203)</p>
+  <button id="btnEncap" disabled>Encapsulate</button>
+  <button id="btnDecap" disabled>Decapsulate</button>
+  <p id="kemOut"></p>
+  <label>Ciphertext (hex)</label>
+  <pre id="ctOut">(ยังไม่ได้ encapsulate)</pre>
+  <label>Shared secret — ฝั่ง encapsulate</label>
+  <pre id="encapSecretOut">-</pre>
+  <label>Shared secret — ฝั่ง decapsulate</label>
+  <pre id="decapSecretOut">-</pre>
+</section>
+
+<section>
+  <h2>8) Derive seed (derive-seed)</h2>
+  <label for="seedHex">BIP39 seed (hex)</label>
+  <input id="seedHex" placeholder="เช่น 000102…3f (64 ไบต์)" />
+  <div class="row">
+    <div>
+      <label for="seedLabel">Label</label>
+      <input id="seedLabel" value="K256" />
+    </div>
+    <div>
+      <label for="seedLen">Output length (bytes)</label>
+      <input id="seedLen" type="number" value="32" min="1" />
+    </div>
+  </div>
+  <button id="btnDerive" disabled>Derive</button>
+  <pre id="deriveOut">(ยังไม่ได้ derive)</pre>
+</section>
+
+<script type="module">
+import init, {
+  version, hashHex, keygenJson, generateMnemonic, keypairFromMnemonicJson,
+  keypairFromPrivateKeyJson, signHex, verifyBool, encapsulateJson,
+  decapsulateHex, deriveSeedHex,
+} from "./pkg-web/lazacrypto_wasm.js";
+
+const $ = (id) => document.getElementById(id);
+const enc = new TextEncoder();
+let kp = null;
+let lastSig = null;
+let kemSecret = null;
+
+// ครบทุก curve ที่ keygen/address/from-mnemonic รองรับ (ZkLogin ไม่มี key material)
+const CURVES = [
+  "K256Dilithium3", "K256", "P256", "Ed25519",
+  "Dilithium2", "Dilithium3", "Dilithium5", "SphincsPlusSha256Robust",
+  "Falcon512", "Falcon1024", "MlKem512", "MlKem768", "MlKem1024",
+  "Ed25519Dilithium3",
+];
+// ครบทุก hash algorithm (ตัวแรก = default ของไลบรารี)
+const HASH_ALGOS = [
+  "", "sha2-224", "sha2-256", "sha2-384", "sha2-512", "sha2-512/224", "sha2-512/256",
+  "sha3-256", "sha3-512", "keccak256", "keccak384", "keccak512",
+  "blake2b", "blake2s", "blake3", "ripemd160", "shake128", "shake256",
+];
+
+function fillSelect(select, values, labelOf) {
+  for (const v of values) {
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = labelOf ? labelOf(v) : v;
+    select.appendChild(o);
+  }
+}
+fillSelect($("hashAlgo"), HASH_ALGOS, (v) => (v === "" ? "sha3-256 (default)" : v));
+document.querySelectorAll("select.curve-select").forEach((s) => fillSelect(s, CURVES));
+
+function showKeypair(kpObj) {
+  return (
+    "curve:          " + kpObj.curve + "\n" +
+    "private_key:    " + kpObj.private_key + "\n" +
+    "public_key:     " + kpObj.public_key + "\n" +
+    "address:        " + kpObj.address + "\n" +
+    "tagged_address: " + kpObj.tagged_address
+  );
+}
+
+function setCurrentKeypair(kpObj) {
+  kp = kpObj;
+  lastSig = null;
+  kemSecret = null;
+  $("ctOut").textContent = "(ยังไม่ได้ encapsulate)";
+  $("encapSecretOut").textContent = "-";
+  $("decapSecretOut").textContent = "-";
+  $("kemOut").textContent = "";
+  $("sigOut").textContent = "(ยังไม่ได้เซ็น)";
+  $("verifyOut").textContent = "";
+  $("currentKp").textContent =
+    kp.curve + " — " + kp.tagged_address.slice(0, 60) + "…";
+}
+
+async function main() {
+  await init();
+  $("status").innerHTML = "พร้อมใช้ — <b>" + version() + "</b>";
+  document.querySelectorAll("button").forEach((b) => (b.disabled = false));
+
+  $("btnHash").onclick = () => {
+    try {
+      const algo = $("hashAlgo").value || undefined;
+      $("hashOut").textContent = hashHex(enc.encode($("hashText").value), algo);
+    } catch (e) {
+      $("hashOut").textContent = "error: " + e;
+    }
+  };
+
+  $("btnKeygen").onclick = () => {
+    try {
+      const obj = JSON.parse(keygenJson($("curveKeygen").value));
+      setCurrentKeypair(obj);
+      $("kpOut").textContent = showKeypair(obj);
+    } catch (e) {
+      $("kpOut").textContent = "error: " + e;
+    }
+  };
+
+  $("btnMnemonic").onclick = () => {
+    try {
+      const phrase = generateMnemonic(parseInt($("mnemonicWords").value, 10));
+      $("mnemonicOut").textContent = phrase;
+      $("btnUsePhrase").disabled = false;
+    } catch (e) {
+      $("mnemonicOut").textContent = "error: " + e;
+    }
+  };
+
+  $("btnUsePhrase").onclick = () => {
+    $("phrase").value = $("mnemonicOut").textContent;
+    $("phrase").scrollIntoView({ behavior: "smooth" });
+  };
+
+  $("btnFromMnemonic").onclick = () => {
+    try {
+      const obj = JSON.parse(
+        keypairFromMnemonicJson($("phrase").value.trim(), $("curveFromMnemonic").value)
+      );
+      setCurrentKeypair(obj);
+      $("fmOut").textContent = showKeypair(obj);
+    } catch (e) {
+      $("fmOut").textContent = "error: " + e;
+    }
+  };
+
+  $("btnAddress").onclick = () => {
+    try {
+      const obj = JSON.parse(
+        keypairFromPrivateKeyJson($("addrPrivate").value.trim(), $("curveAddress").value)
+      );
+      $("addrOut").textContent =
+        "curve:          " + obj.curve + "\n" +
+        "public_key:     " + obj.public_key + "\n" +
+        "address:        " + obj.address + "\n" +
+        "tagged_address: " + obj.tagged_address;
+    } catch (e) {
+      $("addrOut").textContent = "error: " + e;
+    }
+  };
+
+  $("btnSign").onclick = () => {
+    if (!kp) { alert("สร้าง keypair ในข้อ 2 หรือ 4 ก่อน"); return; }
+    try {
+      lastSig = signHex(kp.private_key, kp.curve, enc.encode($("signMsg").value));
+      $("sigOut").textContent = lastSig;
+      $("verifyOut").textContent = "";
+    } catch (e) {
+      $("sigOut").textContent =
+        "error: " + e +
+        (kp.curve.startsWith("MlKem") ? "\n(ML-KEM เซ็นไม่ได้ — ใช้ข้อ 7 KEM แทน)" : "");
+    }
+  };
+
+  $("btnVerify").onclick = () => {
+    if (!kp || !lastSig) { alert("ต้องมี keypair และเซ็นในข้อ 6 ก่อน"); return; }
+    const ok = verifyBool(kp.tagged_address, lastSig, enc.encode($("signMsg").value));
+    $("verifyOut").innerHTML = ok
+      ? '<span class="ok">ลายเซ็นถูกต้อง (true)</span>'
+      : '<span class="bad">ลายเซ็นไม่ถูกต้อง (false)</span>';
+  };
+
+  $("btnEncap").onclick = () => {
+    if (!kp) { alert("สร้าง keypair ในข้อ 2 หรือ 4 ก่อน"); return; }
+    if (!kp.curve.startsWith("MlKem")) {
+      $("kemOut").textContent =
+        "error: keypair ปัจจุบันเป็น " + kp.curve + " ไม่ใช่ ML-KEM — สร้าง MlKem512/768/1024 ในข้อ 2 หรือ 4 ก่อน";
+      return;
+    }
+    try {
+      const encap = JSON.parse(encapsulateJson(kp.public_key, kp.curve));
+      kemSecret = encap.shared_secret;
+      $("ctOut").textContent = encap.ciphertext;
+      $("encapSecretOut").textContent = kemSecret;
+      $("decapSecretOut").textContent = "-";
+      $("kemOut").textContent = "";
+    } catch (e) {
+      $("kemOut").textContent = "error: " + e;
+    }
+  };
+
+  $("btnDecap").onclick = () => {
+    if (!kp) { alert("สร้าง keypair ในข้อ 2 หรือ 4 ก่อน"); return; }
+    if (!kemSecret) { alert("กด Encapsulate ในข้อ 7 ก่อน"); return; }
+    try {
+      const sec = decapsulateHex(kp.private_key, $("ctOut").textContent.trim(), kp.curve);
+      $("decapSecretOut").textContent = sec;
+      $("kemOut").innerHTML =
+        sec === kemSecret
+          ? '<span class="ok">shared secret ตรงกัน ✓</span>'
+          : '<span class="bad">shared secret ไม่ตรงกัน (ciphertext อาจถูกแก้ไข)</span>';
+    } catch (e) {
+      $("kemOut").textContent = "error: " + e;
+    }
+  };
+
+  $("btnDerive").onclick = () => {
+    try {
+      const outLen = parseInt($("seedLen").value, 10) || 32;
+      $("deriveOut").textContent =
+        deriveSeedHex($("seedHex").value.trim(), $("seedLabel").value, outLen);
+    } catch (e) {
+      $("deriveOut").textContent = "error: " + e;
+    }
+  };
+}
+
+main().catch((e) => {
+  $("status").textContent = "โหลด WASM ไม่สำเร็จ: " + e +
+    " — ต้องเสิร์ฟผ่าน HTTP(S) (เช่น python -m http.server) เปิดตรงจาก file:// ไม่ได้";
+});
+</script>
+</body>
+</html>
