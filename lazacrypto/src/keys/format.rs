@@ -24,13 +24,13 @@ pub const LAZAHYBRID_PREFIX: &str = "lazamacrohybrid";
 
 /// Legacy prefix values from before the rename to the `lazamacro*`
 /// family. Accepted on import only; new keys are never formatted with them.
-pub(crate) const LEGACY_KEY_PREFIX: &str = "kanari";
-pub(crate) const LEGACY_PQC_PREFIX: &str = "kanapqc";
-pub(crate) const LEGACY_MLDSA_PREFIX: &str = "kanamldsa";
-pub(crate) const LEGACY_SLHDSA_PREFIX: &str = "kanaslh";
-pub(crate) const LEGACY_FN_DSA_PREFIX: &str = "kanafalcon";
-pub(crate) const LEGACY_MLKEM_PREFIX: &str = "kanamlkem";
-pub(crate) const LEGACY_HYBRID_PREFIX: &str = "kanahybrid";
+pub const LEGACY_KEY_PREFIX: &str = "kanari";
+pub const LEGACY_PQC_PREFIX: &str = "kanapqc";
+pub const LEGACY_MLDSA_PREFIX: &str = "kanamldsa";
+pub const LEGACY_SLHDSA_PREFIX: &str = "kanaslh";
+pub const LEGACY_FN_DSA_PREFIX: &str = "kanafalcon";
+pub const LEGACY_MLKEM_PREFIX: &str = "kanamlkem";
+pub const LEGACY_HYBRID_PREFIX: &str = "kanahybrid";
 
 pub(crate) const MAX_FORMATTED_PRIVATE_KEY_LEN: usize = 128 * 1024;
 

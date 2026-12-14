@@ -14,11 +14,13 @@ pub mod signatures;
 // modules.
 pub use keys::{
     AlgorithmFamily, AlgorithmMetadata, CurveType, EncapsulationResult, KemKeyPair, KeyError,
-    KeyPair, MlKemLevel, UsageProfile, decapsulate, decapsulate_with_level, encapsulate,
-    encapsulate_signed, encapsulate_with_level, generate_hybrid_ed25519_dilithium3_keypair,
-    generate_hybrid_k256_dilithium3_keypair, generate_keypair, generate_keypair_with_level,
-    generate_mlkem_keypair, keypair_from_mnemonic, keypair_from_private_key, keypair_from_seed,
-    keypair_from_seed_with_level, mlkem_keypair_from_seed, verify_encapsulation,
+    KeyPair, LEGACY_FN_DSA_PREFIX, LEGACY_HYBRID_PREFIX, LEGACY_KEY_PREFIX, LEGACY_MLDSA_PREFIX,
+    LEGACY_MLKEM_PREFIX, LEGACY_PQC_PREFIX, LEGACY_SLHDSA_PREFIX, MlKemLevel, UsageProfile,
+    decapsulate, decapsulate_with_level, encapsulate, encapsulate_signed, encapsulate_with_level,
+    generate_hybrid_ed25519_dilithium3_keypair, generate_hybrid_k256_dilithium3_keypair,
+    generate_keypair, generate_keypair_with_level, generate_mlkem_keypair, keypair_from_mnemonic,
+    keypair_from_private_key, keypair_from_seed, keypair_from_seed_with_level,
+    mlkem_keypair_from_seed, verify_encapsulation,
 };
 pub use signatures::{
     Authenticator, BatchVerificationItem, CryptoKeyPair, LazaKeyPair, LazaSignature,
