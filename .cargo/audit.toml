@@ -1,0 +1,16 @@
+# cargo-audit configuration.
+#
+# The ignored advisories below are *unmaintained-dependency warnings*,
+# not vulnerabilities (cargo audit reported 0 vulnerabilities over the
+# full lockfile). They are recorded here so `cargo audit` stays a clean
+# gate; revisit when the transitive graph changes. See AUDIT.md.
+
+[advisories]
+ignore = [
+    # chrono: unmaintained; transitive and not in the default target graph.
+    "RUSTSEC-2026-0543",
+    # derivative: unmaintained proc-macro used by ark-crypto-primitives
+    # (compile-time only, via ark-groth16; cannot be removed without
+    # dropping the Groth16 verifier).
+    "RUSTSEC-2024-0388",
+]

@@ -53,6 +53,10 @@ enum Command {
         /// Curve/algorithm name (see --help of the binary for the list).
         #[arg(long, value_name = "NAME", default_value = "K256")]
         curve: String,
+        /// Write the keypair JSON (incl. private key) to this file
+        /// instead of printing the private key to stdout.
+        #[arg(long = "to-file", value_name = "PATH")]
+        to_file: Option<String>,
     },
     /// Generate a new BIP39 mnemonic phrase.
     Mnemonic {
@@ -74,18 +78,34 @@ enum Command {
         /// Curve/algorithm name.
         #[arg(long, value_name = "NAME", default_value = "K256")]
         curve: String,
-        /// Private key (with or without its laza prefix).
-        #[arg(value_name = "PRIVATE_KEY")]
-        private_key: String,
+        /// Private key (with or without its laza prefix). Prefer
+        /// --private-key-env or --private-key-file: argv is visible in
+        /// process listings and shell history.
+        #[arg(value_name = "PRIVATE_KEY", conflicts_with_all = ["private_key_env", "private_key_file"])]
+        private_key: Option<String>,
+        /// Read the private key from this environment variable.
+        #[arg(long = "private-key-env", value_name = "VAR")]
+        private_key_env: Option<String>,
+        /// Read the private key from this file.
+        #[arg(long = "private-key-file", value_name = "PATH")]
+        private_key_file: Option<String>,
     },
     /// Sign a message; prints the signature as hex.
     Sign {
         /// Curve/algorithm name.
         #[arg(long, value_name = "NAME", default_value = "K256")]
         curve: String,
-        /// Private key (with or without its laza prefix).
-        #[arg(long = "private-key", value_name = "KEY", required = true)]
-        private_key: String,
+        /// Private key (with or without its laza prefix). Prefer
+        /// --private-key-env or --private-key-file: argv is visible in
+        /// process listings and shell history.
+        #[arg(long = "private-key", value_name = "KEY", conflicts_with_all = ["private_key_env", "private_key_file"])]
+        private_key: Option<String>,
+        /// Read the private key from this environment variable.
+        #[arg(long = "private-key-env", value_name = "VAR", conflicts_with = "private_key_file")]
+        private_key_env: Option<String>,
+        /// Read the private key from this file.
+        #[arg(long = "private-key-file", value_name = "PATH")]
+        private_key_file: Option<String>,
         /// Read the message from this file instead of positional args.
         #[arg(long, value_name = "PATH")]
         file: Option<String>,
@@ -209,12 +229,61 @@ fn require_message(file: &Option<String>, words: &[String]) -> Result<Vec<u8>, S
     Ok(data)
 }
 
+/// Resolve the private key from exactly one source: direct value,
+/// environment variable, or file. Prefer env/file sources — a key
+/// passed via argv is visible in process listings and shell history.
+fn resolve_private_key(
+    direct: Option<String>,
+    env: Option<String>,
+    file: Option<String>,
+) -> Result<String, String> {
+    let mut sources = 0usize;
+    let mut value: Option<String> = None;
+    if let Some(k) = direct {
+        sources += 1;
+        value = Some(k);
+    }
+    if let Some(var) = env {
+        sources += 1;
+        value = Some(
+            std::env::var(&var).map_err(|_| format!("environment variable {var} is not set"))?,
+        );
+    }
+    if let Some(path) = file {
+        sources += 1;
+        value = Some(std::fs::read_to_string(&path).map_err(|e| format!("reading {path}: {e}"))?);
+    }
+    if sources != 1 {
+        return Err("specify exactly one private-key source: <private-key>, \
+             --private-key-env VAR, or --private-key-file PATH"
+            .to_string());
+    }
+    Ok(value.unwrap_or_default().trim().to_string())
+}
+
+fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 fn print_keypair(kp: &KeyPair) {
     println!("curve:          {}", kp.curve_type);
     println!("private_key:    {}", *kp.private_key);
     println!("public_key:     {}", kp.public_key);
     println!("address:        {}", kp.address);
     println!("tagged_address: {}", kp.tagged_address());
+    eprintln!(
+        "warning: private key printed above — treat it as secret; \
+         avoid shell history, logs, and plaintext storage"
+    );
 }
 
 // ---------- commands ----------
@@ -236,8 +305,30 @@ fn cmd_hash(
     Ok(ExitCode::SUCCESS)
 }
 
-fn cmd_keygen(curve: String) -> Result<ExitCode, String> {
+fn cmd_keygen(curve: String, to_file: Option<String>) -> Result<ExitCode, String> {
     let kp = generate_keypair(parse_curve(&curve)?).map_err(|e| e.to_string())?;
+    if let Some(path) = to_file {
+        let json = format!(
+            "{{\n  \"curve\": \"{}\",\n  \"private_key\": \"{}\",\n  \"public_key\": \"{}\",\n  \"address\": \"{}\",\n  \"tagged_address\": \"{}\"\n}}\n",
+            json_escape(&kp.curve_type.to_string()),
+            json_escape(&kp.private_key),
+            json_escape(&kp.public_key),
+            json_escape(&kp.address),
+            json_escape(&kp.tagged_address()),
+        );
+        std::fs::write(&path, json).map_err(|e| format!("writing {path}: {e}"))?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+        }
+        println!("curve:          {}", kp.curve_type);
+        println!("public_key:     {}", kp.public_key);
+        println!("address:        {}", kp.address);
+        println!("tagged_address: {}", kp.tagged_address());
+        eprintln!("private key written to {path} — keep it secret and store it securely");
+        return Ok(ExitCode::SUCCESS);
+    }
     print_keypair(&kp);
     Ok(ExitCode::SUCCESS)
 }
@@ -254,7 +345,13 @@ fn cmd_from_mnemonic(curve: String, words: Vec<String>) -> Result<ExitCode, Stri
     Ok(ExitCode::SUCCESS)
 }
 
-fn cmd_address(curve: String, private_key: String) -> Result<ExitCode, String> {
+fn cmd_address(
+    curve: String,
+    private_key: Option<String>,
+    private_key_env: Option<String>,
+    private_key_file: Option<String>,
+) -> Result<ExitCode, String> {
+    let private_key = resolve_private_key(private_key, private_key_env, private_key_file)?;
     let kp = keypair_from_private_key(private_key.trim(), parse_curve(&curve)?)
         .map_err(|e| e.to_string())?;
     println!("curve:          {}", kp.curve_type);
@@ -266,10 +363,13 @@ fn cmd_address(curve: String, private_key: String) -> Result<ExitCode, String> {
 
 fn cmd_sign(
     curve: String,
-    private_key: String,
+    private_key: Option<String>,
+    private_key_env: Option<String>,
+    private_key_file: Option<String>,
     file: Option<String>,
     message: Vec<String>,
 ) -> Result<ExitCode, String> {
+    let private_key = resolve_private_key(private_key, private_key_env, private_key_file)?;
     let data = require_message(&file, &message)?;
     let sig =
         sign_message(private_key.trim(), &data, parse_curve(&curve)?).map_err(|e| e.to_string())?;
@@ -309,12 +409,14 @@ fn cmd_derive_seed(label: String, out_len: usize, seed_hex: String) -> Result<Ex
 fn run(cli: Cli) -> Result<ExitCode, String> {
     match cli.command {
         Command::Hash { text, file, algo } => cmd_hash(text, file, algo),
-        Command::Keygen { curve } => cmd_keygen(curve),
+        Command::Keygen { curve, to_file } => cmd_keygen(curve, to_file),
         Command::Mnemonic { words } => cmd_mnemonic(words),
         Command::FromMnemonic { curve, words } => cmd_from_mnemonic(curve, words),
-        Command::Address { curve, private_key } => cmd_address(curve, private_key),
-        Command::Sign { curve, private_key, file, message } => {
-            cmd_sign(curve, private_key, file, message)
+        Command::Address { curve, private_key, private_key_env, private_key_file } => {
+            cmd_address(curve, private_key, private_key_env, private_key_file)
+        }
+        Command::Sign { curve, private_key, private_key_env, private_key_file, file, message } => {
+            cmd_sign(curve, private_key, private_key_env, private_key_file, file, message)
         }
         Command::Verify { address, signature, file, message } => {
             cmd_verify(address, signature, file, message)
@@ -372,9 +474,18 @@ mod tests {
         ])
         .unwrap();
         match cli.command {
-            Command::Sign { curve, private_key, file, message } => {
+            Command::Sign {
+                curve,
+                private_key,
+                private_key_env,
+                private_key_file,
+                file,
+                message,
+            } => {
                 assert_eq!(curve, "K256");
-                assert_eq!(private_key, "abc");
+                assert_eq!(private_key.as_deref(), Some("abc"));
+                assert!(private_key_env.is_none());
+                assert!(private_key_file.is_none());
                 assert!(file.is_none());
                 assert_eq!(message, ["hello", "world"]);
             }
@@ -383,18 +494,68 @@ mod tests {
 
         let cli = Cli::try_parse_from(["lazacrypto-cli", "keygen"]).unwrap();
         match cli.command {
-            Command::Keygen { curve } => assert_eq!(curve, "K256"),
+            Command::Keygen { curve, to_file } => {
+                assert_eq!(curve, "K256");
+                assert!(to_file.is_none());
+            }
             other => panic!("expected Keygen, got {other:?}"),
         }
     }
 
     #[test]
-    fn clap_rejects_missing_required_and_no_subcommand() {
-        // Missing required --private-key / --signature etc. => exit code 2.
-        let err = Cli::try_parse_from(["lazacrypto-cli", "sign", "hello"]).unwrap_err();
+    fn clap_rejects_conflicting_key_sources_and_no_subcommand() {
+        // Two private-key sources at once => clap error, exit code 2.
+        let err = Cli::try_parse_from([
+            "lazacrypto-cli",
+            "sign",
+            "--private-key",
+            "abc",
+            "--private-key-env",
+            "MY_KEY",
+            "hello",
+        ])
+        .unwrap_err();
         assert_eq!(err.exit_code(), 2);
         // No subcommand => help requested (arg_required_else_help), exit 2.
         let err = Cli::try_parse_from(["lazacrypto-cli"]).unwrap_err();
         assert_eq!(err.exit_code(), 2);
+        // No key source at all parses, but resolution fails (exit 2 at runtime).
+        assert!(resolve_private_key(None, None, None).is_err());
+    }
+
+    #[test]
+    fn resolve_private_key_sources() {
+        // Direct value (trimmed).
+        assert_eq!(resolve_private_key(Some("  abc  ".to_string()), None, None).unwrap(), "abc");
+
+        // File source (trimmed, trailing newline ignored).
+        let path =
+            std::env::temp_dir().join(format!("lazacrypto-cli-test-{}.key", std::process::id()));
+        std::fs::write(&path, "filekey\n").unwrap();
+        let from_file = resolve_private_key(None, None, Some(path.to_string_lossy().into_owned()));
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(from_file.unwrap(), "filekey");
+
+        // Env source.
+        // SAFETY: this test is the only writer of this uniquely named
+        // variable and removes it before finishing.
+        unsafe { std::env::set_var("LAZACRYPTO_CLI_TEST_KEY", "envkey") };
+        let from_env = resolve_private_key(None, Some("LAZACRYPTO_CLI_TEST_KEY".to_string()), None);
+        unsafe { std::env::remove_var("LAZACRYPTO_CLI_TEST_KEY") };
+        assert_eq!(from_env.unwrap(), "envkey");
+
+        // Missing env var is an error, as are zero or multiple sources.
+        assert!(
+            resolve_private_key(None, Some("LAZACRYPTO_CLI_TEST_MISSING".to_string()), None)
+                .is_err()
+        );
+        assert!(
+            resolve_private_key(
+                Some("a".to_string()),
+                Some("LAZACRYPTO_CLI_TEST_MISSING".to_string()),
+                None
+            )
+            .is_err()
+        );
     }
 }

@@ -12,7 +12,7 @@ description = "Cryptographic primitives: hashing, key generation, classical, hyb
 [dependencies]
 # Leaf crate in ../lazacrypto-derive: BIP39 seed derivation (keys::mnemonic re-exports it)
 lazacrypto-derive = { path = "../lazacrypto-derive" }
-bip39 = { version = "3.0.0", features = ["rand"] }
+bip39 = "3.0.0"
 k256 = { version = "0.14.0", features = ["ecdsa", "std", "sha2"] }
 p256 = { version = "0.14.0", features = ["ecdsa", "std", "sha2"] }
 ed25519-dalek = { version = "3.0.0", features = ["rand_core", "batch"] }

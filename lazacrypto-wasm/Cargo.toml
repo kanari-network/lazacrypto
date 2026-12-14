@@ -10,7 +10,7 @@ description = "WebAssembly (wasm-bindgen) bindings for laza-crypto and lazacrypt
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-wasm-bindgen = "0.2"
-serde_json = "1"
-laza-crypto = { path = "../lazacrypto" }
-lazacrypto-derive = { path = "../lazacrypto-derive" }
+wasm-bindgen.workspace = true
+serde_json.workspace = true
+laza-crypto.workspace = true
+lazacrypto-derive.workspace = true

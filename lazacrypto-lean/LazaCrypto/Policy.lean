@@ -78,4 +78,25 @@ theorem pqOnly_accepts_sphincs :
 theorem pqOnly_rejects_ed25519_dilithium3_hybrid :
     CryptoPolicy.pqOnly.allowsCurve .Ed25519Dilithium3 = false := by rfl
 
+theorem pqOnly_subset_hybridOrPqOnly (c : CurveType) :
+    CryptoPolicy.pqOnly.allowsCurve c = true ->
+    CryptoPolicy.hybridOrPqOnly.allowsCurve c = true := by
+  intro h
+  simp [CryptoPolicy.allowsCurve] at h ⊢
+  exact h.1
+
+theorem quantum_resistant_policy_implies_post_quantum (p : CryptoPolicy) (c : CurveType) :
+    p.requiresQuantumResistance = true -> p.allowsCurve c = true -> c.isPostQuantum = true := by
+  intro hr hallow
+  cases p
+  · simp [CryptoPolicy.requiresQuantumResistance] at hr
+  · simpa [CryptoPolicy.allowsCurve] using hallow
+  · simp [CryptoPolicy.allowsCurve] at hallow
+    exact hallow.1
+
+theorem pqOnly_allows_iff (c : CurveType) :
+    CryptoPolicy.pqOnly.allowsCurve c = true ↔
+    c.isPostQuantum = true ∧ c.isHybrid = false := by
+  cases c <;> simp [CryptoPolicy.allowsCurve, CurveType.isPostQuantum, CurveType.isHybrid]
+
 end LazaCrypto

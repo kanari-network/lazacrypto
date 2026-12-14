@@ -7,6 +7,7 @@ structure PrimitiveAssumptions where
   classicalSigCorrect : Prop
   pqSigCorrect : Prop
   hybridSigCorrect : Prop
+  kemCorrect : Prop
   zkLoginProofCorrect : Prop
 
 /-- Protocol-level acceptance model: route selected and required primitive assumption holds. -/
@@ -14,6 +15,7 @@ def acceptedByRoute (a : PrimitiveAssumptions) : VerifyRoute -> Prop
   | .classicalEcdsaOrEd25519 => a.classicalSigCorrect
   | .hybrid => a.hybridSigCorrect
   | .purePqc => a.pqSigCorrect
+  | .kemEncapsulationOnly => a.kemCorrect
   | .zkLoginBundle => a.zkLoginProofCorrect
 
 def curveAccepted (a : PrimitiveAssumptions) (policy : CryptoPolicy) (c : CurveType) : Prop :=
@@ -34,10 +36,10 @@ theorem pqOnly_no_hybrid_route
   simp [CryptoPolicy.allowsCurve] at hallow
   cases hhy : c.isHybrid <;> simp [hhy] at hallow ⊢
 
-theorem pqOnly_accepted_implies_pq_route_or_zkImpossible
+theorem pqOnly_accepted_route_pq_or_kem
     (a : PrimitiveAssumptions) (c : CurveType)
     (h : curveAccepted a .pqOnly c) :
-    c.verifyRoute = .purePqc := by
+    c.verifyRoute = .purePqc ∨ c.verifyRoute = .kemEncapsulationOnly := by
   rcases h with ⟨hallow, _⟩
   cases c <;> simp [CryptoPolicy.allowsCurve, CurveType.verifyRoute, CurveType.isPostQuantum, CurveType.isHybrid] at hallow ⊢
 

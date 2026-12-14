@@ -45,11 +45,16 @@ pub mod secp256k1_helpers;
 #[cfg(feature = "slh-dsa")]
 pub(crate) mod slh_dsa_provider;
 pub mod sphincs;
+pub mod traits;
 pub(crate) mod validation;
 pub mod zk;
 pub use zk::{zk_authenticator, zklogin, zklogin_circuit};
 
 pub use batch::{BatchVerificationItem, verify_batch_tagged, verify_batch_with_curve};
+pub use traits::{
+    Authenticator, CryptoKeyPair, LazaKeyPair, LazaSignature, LazaSigningKey, LazaVerifyingKey,
+    SigningKey, VerifyingKey,
+};
 pub(crate) use validation::MAX_PUBLIC_KEY_OR_ADDRESS_SIZE;
 use validation::{validate_message_size, validate_signature_bytes, validate_verification_text};
 

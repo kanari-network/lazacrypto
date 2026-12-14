@@ -21,8 +21,9 @@ pub use keys::{
     keypair_from_seed_with_level, mlkem_keypair_from_seed, verify_encapsulation,
 };
 pub use signatures::{
-    BatchVerificationItem, SignatureError, verify_batch_tagged, verify_batch_with_curve,
-    verify_signature,
+    Authenticator, BatchVerificationItem, CryptoKeyPair, LazaKeyPair, LazaSignature,
+    LazaSigningKey, LazaVerifyingKey, SignatureError, SigningKey, VerifyingKey,
+    verify_batch_tagged, verify_batch_with_curve, verify_signature,
 };
 
 // Re-export hash functionality at the crate root.

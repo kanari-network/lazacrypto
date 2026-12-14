@@ -14,6 +14,9 @@ inductive CurveType where
   | SphincsPlusSha256Robust
   | Falcon512
   | Falcon1024
+  | MlKem512
+  | MlKem768
+  | MlKem1024
   | Ed25519Dilithium3
   | K256Dilithium3
   | ZkLogin
@@ -29,6 +32,9 @@ def CurveType.tag : CurveType -> String
   | .SphincsPlusSha256Robust => "SphincsPlusSha256Robust"
   | .Falcon512 => "Falcon512"
   | .Falcon1024 => "Falcon1024"
+  | .MlKem512 => "MlKem512"
+  | .MlKem768 => "MlKem768"
+  | .MlKem1024 => "MlKem1024"
   | .Ed25519Dilithium3 => "Ed25519Dilithium3"
   | .K256Dilithium3 => "K256Dilithium3"
   | .ZkLogin => "ZkLogin"
@@ -47,6 +53,12 @@ def CurveType.parseTag? : String -> Option CurveType
   | "Falcon1024" => some .Falcon1024
   | "FnDsa1024" => some .Falcon1024
   | "FN-DSA-1024" => some .Falcon1024
+  | "MlKem512" => some .MlKem512
+  | "ML-KEM-512" => some .MlKem512
+  | "MlKem768" => some .MlKem768
+  | "ML-KEM-768" => some .MlKem768
+  | "MlKem1024" => some .MlKem1024
+  | "ML-KEM-1024" => some .MlKem1024
   | "Ed25519Dilithium3" => some .Ed25519Dilithium3
   | "K256Dilithium3" => some .K256Dilithium3
   | "ZkLogin" => some .ZkLogin
@@ -55,6 +67,7 @@ def CurveType.parseTag? : String -> Option CurveType
 def CurveType.isPostQuantum : CurveType -> Bool
   | .Dilithium2 | .Dilithium3 | .Dilithium5
   | .SphincsPlusSha256Robust | .Falcon512 | .Falcon1024
+  | .MlKem512 | .MlKem768 | .MlKem1024
   | .Ed25519Dilithium3 | .K256Dilithium3 => true
   | _ => false
 
@@ -70,12 +83,19 @@ def CurveType.isZkLogin : CurveType -> Bool
   | .ZkLogin => true
   | _ => false
 
+def CurveType.isMlKem : CurveType -> Bool
+  | .MlKem512 | .MlKem768 | .MlKem1024 => true
+  | _ => false
+
 def CurveType.securityLevel : CurveType -> Nat
   | .K256 | .P256 | .Ed25519 => 3
   | .Dilithium2 => 4
   | .Dilithium3 | .Dilithium5 | .SphincsPlusSha256Robust => 5
   | .Falcon512 => 1
   | .Falcon1024 => 5
+  | .MlKem512 => 1
+  | .MlKem768 => 3
+  | .MlKem1024 => 5
   | .Ed25519Dilithium3 | .K256Dilithium3 => 5
   | .ZkLogin => 5
 
@@ -84,7 +104,7 @@ def CurveType.supportsKeypairGeneration : CurveType -> Bool
   | _ => true
 
 def CurveType.supportsDirectMessageSigning : CurveType -> Bool
-  | .ZkLogin => false
+  | .ZkLogin | .MlKem512 | .MlKem768 | .MlKem1024 => false
   | _ => true
 
 def CurveType.requiresPqcComponent : CurveType -> Bool :=
@@ -112,6 +132,27 @@ theorem zklogin_not_post_quantum : CurveType.ZkLogin.isPostQuantum = false := by
 theorem zklogin_not_hybrid : CurveType.ZkLogin.isHybrid = false := by rfl
 theorem zklogin_not_classical : CurveType.ZkLogin.isClassical = false := by rfl
 theorem zklogin_not_signable : CurveType.ZkLogin.supportsDirectMessageSigning = false := by rfl
+
+theorem mlkem_is_post_quantum (c : CurveType) : c.isMlKem = true -> c.isPostQuantum = true := by
+  cases c <;> simp [CurveType.isMlKem, CurveType.isPostQuantum]
+
+theorem mlkem_not_hybrid (c : CurveType) : c.isMlKem = true -> c.isHybrid = false := by
+  cases c <;> simp [CurveType.isMlKem, CurveType.isHybrid]
+
+theorem mlkem_not_classical (c : CurveType) : c.isMlKem = true -> c.isClassical = false := by
+  cases c <;> simp [CurveType.isMlKem, CurveType.isClassical]
+
+theorem mlkem_not_signable (c : CurveType) :
+    c.isMlKem = true -> c.supportsDirectMessageSigning = false := by
+  cases c <;> simp [CurveType.isMlKem, CurveType.supportsDirectMessageSigning]
+
+theorem mlkem_aliases_parse :
+    CurveType.parseTag? "ML-KEM-512" = some .MlKem512 ∧
+    CurveType.parseTag? "ML-KEM-768" = some .MlKem768 ∧
+    CurveType.parseTag? "ML-KEM-1024" = some .MlKem1024 := by
+  constructor
+  · rfl
+  · constructor <;> rfl
 theorem zklogin_not_generatable : CurveType.ZkLogin.supportsKeypairGeneration = false := by rfl
 
 theorem securityLevel_pos (c : CurveType) : 0 < c.securityLevel := by

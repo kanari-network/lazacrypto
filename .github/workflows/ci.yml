@@ -45,3 +45,13 @@ jobs:
 
       - name: Test
         run: cargo test --all-features
+
+  audit:
+    name: cargo audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@cargo-audit
+      - name: Audit dependencies (RustSec)
+        run: cargo audit

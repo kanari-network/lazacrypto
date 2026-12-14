@@ -344,11 +344,20 @@ pub fn prove_zklogin_binding(
     nonce: &[u8],
 ) -> Result<Vec<u8>, SignatureError> {
     use ark_std::rand::SeedableRng as _;
+    use rand::TryRng as _;
     let to32 = |b: &[u8], name: &str| -> Result<[u8; 32], SignatureError> {
         b.try_into().map_err(|_| SignatureError::InvalidFormat(format!("{name} must be 32 bytes")))
     };
     let pk = crate::signatures::groth16::proving_key_from_bytes(pk_bytes)?;
-    let mut rng = ark_std::rand::rngs::StdRng::from_entropy();
+    // OS-seeded StdRng via our rand 0.10 SysRng (rand 0.8's
+    // `from_entropy` is no longer available now that the bip39 "rand"
+    // feature — which used to unify rand_core's getrandom feature —
+    // is gone; rand 0.8 remains only as arkworks' transitive dep).
+    let mut seed = [0u8; 32];
+    rand::rngs::SysRng
+        .try_fill_bytes(&mut seed)
+        .map_err(|_| SignatureError::InvalidPrivateKey("OS randomness unavailable".to_string()))?;
+    let mut rng = ark_std::rand::rngs::StdRng::from_seed(seed);
     let proof = prove_binding(
         &pk,
         iss,

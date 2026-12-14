@@ -12,6 +12,7 @@ Cryptographic primitives:
 - `lazacrypto-derive/` — the `lazacrypto-derive` Rust crate: leaf crate with BIP39 seed derivation, split out of `laza-crypto`'s `keys::mnemonic` (re-exported there)
 - `lazacrypto-lean/` — standalone Lean 4 formalization of the model above (own Lake project, `lake build`)
 - `lazacrypto-cli/` — CLI crate
+- `AUDIT.md` — internal security audit findings, closure status, and accepted risks (`.cargo/audit.toml` holds the matching `cargo audit` exceptions)
 
 Dependency versions are pinned directly in this crate's `Cargo.toml`
 (no workspace inheritance).

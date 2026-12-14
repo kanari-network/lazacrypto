@@ -5,6 +5,6 @@ edition = "2024"
 description = "Command-line interface for laza-crypto and lazacrypto-derive"
 
 [dependencies]
-clap = { version = "4.6.10", features = ["derive"] }
-laza-crypto = { path = "../lazacrypto" }
-lazacrypto-derive = { path = "../lazacrypto-derive" }
+clap.workspace = true
+laza-crypto.workspace = true
+lazacrypto-derive.workspace = true

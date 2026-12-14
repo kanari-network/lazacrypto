@@ -1,0 +1,40 @@
+[package]
+name = "lazacrypto-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+laza-crypto = { path = "../lazacrypto" }
+
+# Separate workspace so the fuzz crate (and its sanitizer builds) never
+# joins the main workspace lockfile/member graph.
+[workspace]
+
+[[bin]]
+name = "mutate_check"
+path = "src/bin/mutate_check.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_import"
+path = "fuzz_targets/fuzz_import.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_verify"
+path = "fuzz_targets/fuzz_verify.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "fuzz_extract"
+path = "fuzz_targets/fuzz_extract.rs"
+test = false
+doc = false

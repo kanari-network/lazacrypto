@@ -186,11 +186,25 @@ pub fn validate_fndsa1024_secret_public(
     )
 }
 
+/// Pre-flight OS RNG probe for the infallible `fill_bytes` bridge above:
+/// surfaces a broken/no-entropy environment as a recoverable error
+/// instead of reaching the panic path during keygen/signing. (A failure
+/// *during* the operation thereafter remains a panic by necessity of
+/// the fn-dsa RNG trait contract.)
+#[cfg(feature = "fn-dsa")]
+fn ensure_os_rng() -> Result<(), SignatureError> {
+    let mut probe = [0u8; 32];
+    getrandom::fill(&mut probe)
+        .map_err(|_| SignatureError::InvalidPrivateKey("OS randomness unavailable".to_string()))?;
+    Ok(())
+}
+
 #[cfg(feature = "fn-dsa")]
 fn generate_keypair_bytes(
     logn: u32,
     _label: &str,
 ) -> Result<(Vec<u8>, Zeroizing<Vec<u8>>), SignatureError> {
+    ensure_os_rng()?;
     let mut kg = fn_dsa::KeyPairGeneratorStandard::default();
     let mut sk = vec![0u8; fn_dsa::sign_key_size(logn)];
     let mut vk = vec![0u8; fn_dsa::vrfy_key_size(logn)];
@@ -240,6 +254,7 @@ fn sign(
             "Invalid {label} private key length"
         )));
     }
+    ensure_os_rng()?;
     let mut sk = fn_dsa::SigningKeyStandard::decode(secret_key_bytes)
         .ok_or_else(|| SignatureError::InvalidPrivateKey(format!("Invalid {label} key")))?;
     let mut signature = vec![0u8; fn_dsa::signature_size(sk.get_logn())];

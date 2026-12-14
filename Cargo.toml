@@ -1,3 +1,16 @@
 [workspace]
 resolver = "3"
 members = ["lazacrypto", "lazacrypto-derive", "lazacrypto-cli", "lazacrypto-wasm"]
+
+# Shared dependencies for workspace members (inherited via
+# `<dep>.workspace = true` in each member's Cargo.toml).
+# Exempted: the `lazacrypto` core crate keeps its own direct
+# dependency list (incl. its path dependency on lazacrypto-derive).
+[workspace.dependencies]
+clap = { version = "4.6.10", features = ["derive"] }
+laza-crypto = { path = "lazacrypto" }
+lazacrypto-derive = { path = "lazacrypto-derive" }
+serde_json = "1.0.157"
+shake = "0.1.0"
+wasm-bindgen = "0.2.130"
+zeroize = { version = "1.9.2", features = ["derive"] }

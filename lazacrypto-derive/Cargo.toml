@@ -10,5 +10,5 @@ repository = "https://github.com/kanari-network/mikacrypto"
 description = "Domain-separated seed derivation from BIP39 seeds (SHAKE256)"
 
 [dependencies]
-shake = "0.1.0"
-zeroize = { version = "1.9.2", features = ["derive"] }
+shake.workspace = true
+zeroize.workspace = true
