@@ -1,0 +1,71 @@
+[package]
+name = "mika-crypto"
+edition = "2024"
+categories = ["cryptography"]
+keywords = ["cryptography", "digital-signatures", "hash-functions", "post-quantum", "zero-knowledge"]
+version = "0.1.0"
+authors = ["Kanari Network"]
+license = "Apache-2.0"
+repository = "https://github.com/kanari-network/kanari-sdk"
+description = "Cryptographic primitives: hashing, key generation, classical, hybrid and post-quantum signatures, and zkLogin verification"
+
+[dependencies]
+bip39 = { version = "3.0.0", features = ["rand"] }
+k256 = { version = "0.14.0", features = ["ecdsa", "std", "sha2"] }
+p256 = { version = "0.14.0", features = ["ecdsa", "std", "sha2"] }
+ed25519-dalek = { version = "3.0.0", features = ["rand_core", "batch"] }
+secp256k1 = { version = "0.33.1", features = ["recovery", "rand", "global-context"] }
+rsa = { version = "0.10.0", default-features = false, features = ["std", "encoding", "pkcs1v15", "hazmat"] }
+sha2 = "0.11.3"
+sha3 = "0.12.0"
+shake = "0.1.0"
+blake2 = "0.11.0"
+ripemd = "0.2.0"
+blake3 = "1.8.9"
+rayon = "1.12.0"
+hex = "0.4.3"
+rand = "0.10.5"
+serde = { version = "1.0.230", features = ["rc"] }
+serde_json = { version = "1.0.157", default-features = true }
+thiserror = { version = "2.0.21", default-features = true }
+log = { version = "0.4.35", default-features = true }
+argon2 = { version = "0.6.0", default-features = true }
+base64 = "0.23.1"
+zeroize = { version = "1.9.2", features = ["derive"] }
+subtle = "2.6.1"
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
+ark-bn254 = "0.6.0"
+ark-groth16 = "0.6.0"
+ark-ff = "0.6.0"
+ark-serialize = "0.6.0"
+ark-relations = "0.6.0"
+ark-snark = "0.6.0"
+ark-std = "0.6.0"
+ark-crypto-primitives = { version = "0.6.1", features = ["constraints", "crh"] }
+ark-r1cs-std = "0.6.0"
+
+# Post-quantum providers (optional, feature-gated like before the split)
+ml-dsa = { version = "0.1.3", features = ["zeroize"], optional = true }
+slh-dsa = { version = "0.2.0", features = ["zeroize"], optional = true }
+ml-kem = { version = "0.3.8", features = ["zeroize", "getrandom"], optional = true }
+fn-dsa = { version = "0.4.0", optional = true }
+getrandom = { version = "0.4", optional = true }
+
+[dev-dependencies]
+proptest = "1.12.0"
+tempfile = "3.27.0"
+
+[features]
+default = ["pqc"]
+fn-dsa = ["dep:fn-dsa", "dep:getrandom"]
+ml-dsa = ["dep:ml-dsa"]
+slh-dsa = ["dep:slh-dsa"]
+ml-kem = ["dep:ml-kem"]
+pqc = ["ml-dsa", "fn-dsa", "slh-dsa", "ml-kem"]
+experimental-slh-dsa = ["slh-dsa"]
+experimental-fn-dsa = ["fn-dsa"]
+hybrid = ["pqc"]
+
+[[bench]]
+name = "signature_schemes"
+harness = false
