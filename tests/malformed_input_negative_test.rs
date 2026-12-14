@@ -55,7 +55,5 @@ fn rejects_malformed_jwks_and_proof_input_encoding() {
     assert!(serde_json::from_str::<JwksDocument>("not-json").is_err());
     // wrong proof input length
     let bad_inputs = vec![0u8; 63];
-    assert!(
-        mika_crypto::signatures::groth16::verify_groth16_proof(&[], &bad_inputs, &[]).is_err()
-    );
+    assert!(mika_crypto::signatures::groth16::verify_groth16_proof(&[], &bad_inputs, &[]).is_err());
 }

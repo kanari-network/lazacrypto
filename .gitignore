@@ -33,3 +33,5 @@ coverage
 
 .freebuff/
 
+# Lean build artifacts
+/.lake
