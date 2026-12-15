@@ -73,9 +73,7 @@ mod pqc;
 pub use classical::generate_ed25519_keypair;
 pub use format::{
     LAZA_KEY_PREFIX, LAZAFN_DSA_PREFIX, LAZAHYBRID_PREFIX, LAZAMLDSA_PREFIX, LAZAMLKEM_PREFIX,
-    LAZAPQC_PREFIX, LAZASLHDSA_PREFIX, LEGACY_FN_DSA_PREFIX, LEGACY_HYBRID_PREFIX,
-    LEGACY_KEY_PREFIX, LEGACY_MLDSA_PREFIX, LEGACY_MLKEM_PREFIX, LEGACY_PQC_PREFIX,
-    LEGACY_SLHDSA_PREFIX, extract_raw_key, format_private_key,
+    LAZAPQC_PREFIX, LAZASLHDSA_PREFIX, extract_raw_key, format_private_key,
 };
 pub(super) use format::{
     MAX_FORMATTED_PRIVATE_KEY_LEN, constant_time_starts_with, secure_hex_encode,

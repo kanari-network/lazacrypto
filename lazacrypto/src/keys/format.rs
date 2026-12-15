@@ -8,10 +8,8 @@ use zeroize::Zeroizing;
 
 /// Prefix used for Laza private keys.
 ///
-/// Formatted keys use the `lazamacro*` family below. The legacy
-/// pre-rename `kanari*` values (`LEGACY_*_PREFIX`) are never emitted
-/// anymore, but are still accepted on import so keys formatted before
-/// the rename keep working (and are re-formatted with the new prefix).
+/// Formatted keys use the `lazamacro*` family below. Only these
+/// prefixes are accepted on import.
 pub const LAZA_KEY_PREFIX: &str = "lazamacro";
 
 /// Additional known prefixes
@@ -21,16 +19,6 @@ pub const LAZASLHDSA_PREFIX: &str = "lazamacroslh";
 pub const LAZAFN_DSA_PREFIX: &str = "lazamacrofalcon";
 pub const LAZAMLKEM_PREFIX: &str = "lazamacromlkem";
 pub const LAZAHYBRID_PREFIX: &str = "lazamacrohybrid";
-
-/// Legacy prefix values from before the rename to the `lazamacro*`
-/// family. Accepted on import only; new keys are never formatted with them.
-pub const LEGACY_KEY_PREFIX: &str = "kanari";
-pub const LEGACY_PQC_PREFIX: &str = "kanapqc";
-pub const LEGACY_MLDSA_PREFIX: &str = "kanamldsa";
-pub const LEGACY_SLHDSA_PREFIX: &str = "kanaslh";
-pub const LEGACY_FN_DSA_PREFIX: &str = "kanafalcon";
-pub const LEGACY_MLKEM_PREFIX: &str = "kanamlkem";
-pub const LEGACY_HYBRID_PREFIX: &str = "kanahybrid";
 
 pub(crate) const MAX_FORMATTED_PRIVATE_KEY_LEN: usize = 128 * 1024;
 
@@ -71,27 +59,19 @@ pub fn format_private_key(raw_key: &str) -> String {
 }
 
 /// Extract the raw hex key from a formatted private key using constant-time comparison.
-/// Checks all prefixes (current `lazamacro*` and legacy `kanari*`) in
-/// constant time to avoid leaking key type via timing. Specific prefixes
-/// are tested before the base prefixes (`lazamacro` is a prefix of the
-/// other current values, likewise `kanari`), first match wins.
+/// Checks all `lazamacro*` prefixes in constant time to avoid leaking
+/// key type via timing. Specific prefixes are tested before the base
+/// prefix (`lazamacro` is a prefix of the other values), first match wins.
 #[must_use]
 pub fn extract_raw_key(formatted_key: &str) -> &str {
     const PREFIXES: &[&str] = &[
         LAZAHYBRID_PREFIX,
-        LEGACY_HYBRID_PREFIX,
         LAZAMLDSA_PREFIX,
-        LEGACY_MLDSA_PREFIX,
         LAZASLHDSA_PREFIX,
-        LEGACY_SLHDSA_PREFIX,
         LAZAFN_DSA_PREFIX,
-        LEGACY_FN_DSA_PREFIX,
         LAZAMLKEM_PREFIX,
-        LEGACY_MLKEM_PREFIX,
         LAZAPQC_PREFIX,
-        LEGACY_PQC_PREFIX,
         LAZA_KEY_PREFIX,
-        LEGACY_KEY_PREFIX,
     ];
     let mut offset: u32 = 0;
     let mut found = Choice::from(0u8);
