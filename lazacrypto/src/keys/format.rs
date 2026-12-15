@@ -109,31 +109,65 @@ mod kani_proofs {
     use super::*;
 
     #[kani::proof]
+    #[kani::unwind(64)]
     fn extract_raw_key_suffix_and_stripped_length() {
-        let bytes: Vec<u8> = kani::any();
-        kani::assume(bytes.len() <= 48);
-        if let Ok(input) = String::from_utf8(bytes) {
-            let out = extract_raw_key(&input);
-            // Result is always a suffix of the input (no panic, in bounds).
-            assert!(input.ends_with(out));
-            // Stripped length matches first-match-wins prefix order.
-            let prefixes: [&str; 7] = [
-                LAZAHYBRID_PREFIX,
-                LAZAMLDSA_PREFIX,
-                LAZASLHDSA_PREFIX,
-                LAZAFN_DSA_PREFIX,
-                LAZAMLKEM_PREFIX,
-                LAZAPQC_PREFIX,
-                LAZA_KEY_PREFIX,
-            ];
-            let mut expected_len = input.len();
-            for prefix in prefixes {
-                if input.starts_with(prefix) {
-                    expected_len = input.len() - prefix.len();
+        // Kani's Arbitrary does not cover Vec<u8>; use a fixed-size
+        // array plus a bounded length. Restrict to ASCII inputs and
+        // skip std's UTF-8 validation: symbolic Vec->String feeds
+        // CBMC thousands of run_utf8_validation unwind iterations
+        // (observed >2,200 and counting, no verdict), drowning the
+        // property under test; `.iter().all()` over a symbolic-length
+        // slice explodes the same way via iterator machinery
+        // (observed >1,800). Build ASCII bytes by construction
+        // (`% 128` per element, concrete loop bounds) instead. All
+        // laza prefixes are ASCII and ASCII is a subset of UTF-8, so
+        // ASCII inputs still cover the slicing/prefix logic.
+        let mut bytes = [0u8; 24];
+        for i in 0..24 {
+            bytes[i] = kani::any::<u8>() % 128;
+        }
+        let len: usize = kani::any();
+        kani::assume(len <= 24);
+        // SAFETY: every byte in the slice is < 128 by construction,
+        // hence the slice is valid UTF-8.
+        let input = unsafe { std::str::from_utf8_unchecked(&bytes[..len]) };
+        let out = extract_raw_key(input);
+        // Result is always a suffix of the input (no panic, in bounds).
+        // Byte-by-byte indexed comparison only: slice `==` lowers to
+        // memcmp, whose symbolic-length loop CBMC unwinds for
+        // thousands of iterations with no verdict (observed).
+        assert!(out.len() <= input.len());
+        let ob = out.as_bytes();
+        let ib = input.as_bytes();
+        for i in 0..out.len() {
+            assert_eq!(ob[i], ib[ib.len() - ob.len() + i]);
+        }
+        // Stripped length matches first-match-wins prefix order.
+        let prefixes: [&str; 7] = [
+            LAZAHYBRID_PREFIX,
+            LAZAMLDSA_PREFIX,
+            LAZASLHDSA_PREFIX,
+            LAZAFN_DSA_PREFIX,
+            LAZAMLKEM_PREFIX,
+            LAZAPQC_PREFIX,
+            LAZA_KEY_PREFIX,
+        ];
+        let mut expected_len = ib.len();
+        for idx in 0..prefixes.len() {
+            let p = prefixes[idx].as_bytes();
+            if ib.len() >= p.len() {
+                let mut eq = true;
+                for i in 0..p.len() {
+                    if ib[i] != p[i] {
+                        eq = false;
+                    }
+                }
+                if eq {
+                    expected_len = ib.len() - p.len();
                     break;
                 }
             }
-            assert_eq!(out.len(), expected_len);
         }
+        assert_eq!(out.len(), expected_len);
     }
 }

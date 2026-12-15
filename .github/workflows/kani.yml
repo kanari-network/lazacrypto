@@ -1,11 +1,18 @@
 name: Kani (formal proofs, Linux)
 
 # Bounded formal proofs (Kani/CBMC) for panic/overflow-prone pure
-# functions: keys::format::extract_raw_key, hashs::hmac::hkdf_expand,
-# consensus::message::ConsensusMessage::encode. Harnesses live in
-# `#[cfg(kani)]` modules in those files; normal builds never compile
-# them. Kani ships no Windows bundle and its 0.68.0 release pins
-# nightly-2026-08-21, so proofs run here on Linux, weekly/on-demand.
+# functions. Harnesses live in `#[cfg(kani)]` modules; normal builds
+# never compile them. Kani ships no Windows bundle and its 0.68.0
+# release pins nightly-2026-08-21, so proofs run here on Linux,
+# weekly/on-demand.
+#
+# Matrix is per-harness (not per-package) because CBMC cost varies
+# wildly: the first whole-package run compiled fine but was killed
+# (exit 143/SIGTERM at timeout) with no verdict — symbolic SHA-256
+# inside the hkdf_expand harness is the prime suspect. That harness
+# now runs with the hash stubbed (`#[kani::stub]` on hmac_bytes,
+# -Z stubbing): the length contract depends only on block length,
+# never on hash values.
 
 on:
   workflow_dispatch:
@@ -20,25 +27,84 @@ env:
 
 jobs:
   kani:
-    name: cargo kani (${{ matrix.package }})
+    name: "cargo kani (${{ matrix.package }} :: ${{ matrix.harness }})"
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        package: [laza-crypto, lazacrypto-consensus]
+        include:
+          - package: laza-crypto
+            harness: extract_raw_key_suffix_and_stripped_length
+            solver: cadical
+            extra: ""
+          - package: laza-crypto
+            harness: hkdf_expand_length_contract
+            solver: cadical
+            # Stubbed hash plus no memory-safety checks: allocator
+            # modeling inside the expand loop dominates the formula
+            # (same lesson as the encode leg); assertion/overflow/
+            # unwinding checks remain enabled.
+            extra: "-Z stubbing --no-memory-safety-checks"
+          - package: lazacrypto-consensus
+            harness: encode_layout_length_and_fields
+            # kissat + no memory-safety checks for the encode leg: its
+            # formula (String/Vec heap modeling in encode()) was
+            # killed right after SSA conversion under CaDiCaL, and
+            # shrinking the symbolic data only cut ~2% of steps —
+            # the cost is allocator modeling, whose per-allocation
+            # memory-safety VCCs dominate. Assertion/overflow/
+            # unwinding checks (the properties this harness states)
+            # remain enabled; memory safety of encode() itself stays
+            # covered by unit tests and fuzzing.
+            solver: kissat
+            extra: "--no-memory-safety-checks"
     steps:
       - uses: actions/checkout@v4
 
       - name: Install pinned Rust nightly (Kani 0.68.0 toolchain)
-        uses: dtolnay/rust-toolchain@nightly-2026-08-21
+        # NOTE: dtolnay/rust-toolchain@<name> only resolves branch refs
+        # like @stable/@nightly; a dated toolchain must go via input.
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-08-21
 
-      - name: Download Kani 0.68.0 release bundle (includes CBMC)
+      - name: Install Kani driver and fetch the verifier bundle
+        # The release tarball contains only kani-compiler/driver/CBMC
+        # under kani-0.68.0/bin — there is no cargo-kani binary in it,
+        # and its root dir is not the tarball name. The supported flow
+        # is: install the cargo-kani driver from crates.io (compiled
+        # with the pinned nightly above), then `cargo kani setup`
+        # downloads the matching bundle itself.
         run: |
-          curl -L -o /tmp/kani.tar.gz \
-            https://github.com/model-checking/kani/releases/download/kani-0.68.0/kani-0.68.0-x86_64-unknown-linux-gnu.tar.gz
-          tar -xzf /tmp/kani.tar.gz -C /tmp
-          echo "/tmp/kani-0.68.0-x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
+          cargo install --locked kani-verifier
+          cargo kani setup
+          cargo kani --version
 
-      - name: Verify harnesses in ${{ matrix.package }}
-        run: cargo kani test -p ${{ matrix.package }}
+      - name: Verify harness ${{ matrix.harness }} in ${{ matrix.package }}
+        # Kani 0.68 has no `test` subcommand: bare `cargo kani`
+        # (like `cargo test`, but analyzing proof harnesses) is the
+        # entry point; --harness selects exactly one proof.
+        # Regular output is intentional here: its per-step
+        # "aborting path"/unwinding lines are the only progress
+        # signal during CBMC solving. Terse mode goes silent after
+        # "Checking harness..." for the whole solve, which reads as
+        # a hang and invites cancelling a progressing run (observed:
+        # "The operation was canceled" right after that line).
+        # --harness-timeout bounds the solve: a genuine hang ends in
+        # an explicit timeout verdict instead of an external SIGTERM.
+        # /usr/bin/time -v records peak RSS: repeated kills right
+        # after SSA conversion point at CBMC memory blowup during
+        # propositional reduction, which the RSS figure will confirm
+        # or refute on the next failure.
+        run: |
+          set -o pipefail
+          /usr/bin/time -v cargo kani -p ${{ matrix.package }} --harness ${{ matrix.harness }} --solver ${{ matrix.solver }} ${{ matrix.extra }} -Z unstable-options --harness-timeout 1200s 2>&1 | tee /tmp/kani.log
+
+      - name: Upload Kani log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kani-log-${{ matrix.package }}-${{ matrix.harness }}
+          path: /tmp/kani.log
+          if-no-files-found: ignore

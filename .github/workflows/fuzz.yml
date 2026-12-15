@@ -36,8 +36,18 @@ jobs:
       - name: Install Rust nightly (required by cargo-fuzz)
         uses: dtolnay/rust-toolchain@nightly
 
-      - name: Install cargo-fuzz
-        uses: taiki-e/install-action@cargo-fuzz
+      - name: Install cargo-fuzz (pinned prebuilt 0.13.2, checksum-verified)
+        # taiki-e/install-action@cargo-fuzz left the binary off PATH on
+        # the runner ("no such command: `fuzz`"); install the official
+        # release tarball directly instead and verify in the same step.
+        run: |
+          mkdir -p "$HOME/.cargo/bin"
+          curl -L -o /tmp/cargo-fuzz.tar.gz \
+            https://github.com/rust-fuzz/cargo-fuzz/releases/download/0.13.2/cargo-fuzz-0.13.2-x86_64-unknown-linux-musl.tar.gz
+          echo "b5b704018b63e0f151c17a057ac53b5111e1db545d1b9f72fee79f08a545931c  /tmp/cargo-fuzz.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/cargo-fuzz.tar.gz -C "$HOME/.cargo/bin"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          cargo fuzz --version
 
       - name: Cache cargo and fuzz builds
         uses: actions/cache@v4
@@ -49,7 +59,13 @@ jobs:
           key: linux-laza-libfuzzer-${{ hashFiles('fuzz/Cargo.lock', 'Cargo.lock') }}
 
       - name: Fuzz ${{ matrix.target }} for 3 minutes
-        run: cargo fuzz run ${{ matrix.target }} --manifest-path fuzz/Cargo.toml -- -max_total_time=180
+        # cargo-fuzz has no --manifest-path on `run`; it discovers
+        # ./fuzz from the workspace root (the step's working directory).
+        # Its default --target is current_platform (musl on Linux):
+        # the musl std is not installed on the runner and ASan is
+        # incompatible with musl's statically linked libc, so build
+        # for the host GNU target explicitly.
+        run: cargo fuzz run ${{ matrix.target }} --target x86_64-unknown-linux-gnu -- -max_total_time=180
 
       - name: Upload crash artifacts on failure
         if: failure()
