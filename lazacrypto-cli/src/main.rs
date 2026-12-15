@@ -321,7 +321,10 @@ fn cmd_keygen(curve: String, to_file: Option<String>) -> Result<ExitCode, String
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
         #[cfg(unix)]
-        options.mode(0o600);
+        {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            options.mode(0o600);
+        }
         let mut file = options.open(&path).map_err(|e| format!("writing {path}: {e}"))?;
         use std::io::Write as _;
         file.write_all(json.as_bytes()).map_err(|e| format!("writing {path}: {e}"))?;
@@ -565,5 +568,23 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    // The secret-bearing key file must be created owner-only (0600)
+    // on Unix — no window with default permissions. cfg(unix) only:
+    // on Windows this path compiles to a plain create/write.
+    #[cfg(unix)]
+    #[test]
+    fn keygen_to_file_is_owner_only_on_unix() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let path =
+            std::env::temp_dir().join(format!("lazacrypto-cli-test-{}.json", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let result = cmd_keygen("K256".to_string(), Some(path.to_string_lossy().into_owned()));
+        let mode = std::fs::metadata(&path).map(|m| m.permissions().mode() & 0o777);
+        let _ = std::fs::remove_file(&path);
+        assert!(result.is_ok());
+        assert_eq!(mode.unwrap(), 0o600);
     }
 }

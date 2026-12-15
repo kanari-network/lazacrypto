@@ -52,11 +52,20 @@ impl fn_dsa::RngCore for OsBridgeRng {
         }
     }
     fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), fn_dsa::RngError> {
-        getrandom::fill(dest).map_err(|_| {
-            fn_dsa::RngError::from(
-                core::num::NonZeroU32::new(fn_dsa::RngError::CUSTOM_START).unwrap(),
-            )
-        })
+        // Record the failure here (not only in `fill_bytes`) so that a
+        // caller using the fallible entry point directly can never
+        // consume output produced from incomplete randomness either:
+        // every OS-RNG failure sets `failed`, and keygen/sign discard
+        // their output when it is set.
+        match getrandom::fill(dest) {
+            Ok(()) => Ok(()),
+            Err(_) => {
+                self.failed = true;
+                Err(fn_dsa::RngError::from(
+                    core::num::NonZeroU32::new(fn_dsa::RngError::CUSTOM_START).unwrap(),
+                ))
+            }
+        }
     }
 }
 

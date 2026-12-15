@@ -1,8 +1,8 @@
 # Internal security audit — findings and closure status
 
 Scope: the workspace (`lazacrypto`, `lazacrypto-derive`, `lazacrypto-cli`,
-`lazacrypto-wasm`) as of Dec 2026. Method: `cargo audit` over the full
-lockfile (275 crates), targeted manual review of signature verification,
+`lazacrypto-wasm`, `lazacrypto-consensus`) as of Dec 2026. Method:
+`cargo audit` over the full lockfile (268 crates), targeted manual review of signature verification,
 secret handling, input validation and randomness, plus the existing
 test suite (incl. proptest malformed-input corpora). This is an internal
 review, **not** an independent external audit.
@@ -17,6 +17,8 @@ review, **not** an independent external audit.
 | L2 | `cargo audit` warnings: unmaintained `chrono`, `derivative` (transitive) | Recorded per-ID in `.cargo/audit.toml` with rationale (0 vulnerabilities; `derivative` is compile-time-only via ark-crypto-primitives); plain `cargo audit` now exits clean. Revisit when the dependency graph changes. `cargo deny check` is gated by `deny.toml` (same `derivative` ignore; permissive license allow-list; duplicate crate versions warn-only) and runs in CI alongside `cargo audit`. |
 | L3 | `verify_password` accepted PHC strings with unbounded Argon2 parameters (crafted `m=`/`t=` could force huge allocation/CPU) | PHC parameter caps enforced before verification (m ≤ 256 MiB, t ≤ 12, p ≤ 16 — generous multiples of the production profile); regression test with tampered parameter strings. |
 | A1 | Delta audit (consensus module): `find_equivocations` re-verified both signatures for every pair (O(n²) verifications on untrusted vote sets, and one invalid vote aborted the whole scan); registry accepted non-hex public keys | `find_equivocations` now verifies each vote exactly once and excludes invalid votes before pairing; `register_public` rejects non-hex public keys. Regression tests added. |
+| A2 | Follow-up audit: fn-dsa RNG bridge recorded failures only in `fill_bytes`; a path calling the fallible `try_fill_bytes` directly would not trip the discard-on-failure flag | `try_fill_bytes` now records the failure itself, covering both entry points. No behavior change on success paths; fn-dsa and signature tests pass. |
+| A3 | Test-gap audit: consensus registry (`register_public`) stored the caller's raw public-key string — hex-case/whitespace variants of one key registered as distinct voters; and the earlier whole-string hex check rejected hybrid keys outright (`classical:pqc` contains `:`), so hybrid validators could not register at all | Registration now canonicalizes per `:`-separated component (trim + lowercase hex re-encode, empty components rejected), so hybrids register and verify end-to-end and encoding variants collapse to one voter identity. Regression tests: `registry_accepts_hybrid_validators`, `registry_normalizes_public_key_encoding`, `registry_revoke_unknown_voter_fails`. Also added a Unix-only CLI regression test pinning `keygen --to-file` to create the secret file at `0600`. |
 
 ## Accepted by design (no change)
 
@@ -26,8 +28,14 @@ review, **not** an independent external audit.
   preferred: `--private-key-env` / `--private-key-file` for
   `sign`/`address`, `keygen --to-file` (0600) instead of stdout, and
   a stderr warning whenever a private key is displayed.
-- Legacy `kanari*` key prefixes remain accepted on import (never
-  emitted) as the migration path from pre-rename keys.
+- Legacy `kanari*` key prefixes are **rejected** on import since the
+  `refactor(keys): remove legacy kana* key prefixes` change; only the
+  `lazamacro*` family is accepted. Pre-rename formatted keys must be
+  re-exported in the current format first. (The signed-encapsulation
+  domain separator in `keys::kem` still carries the old name
+  `kanari-mlkem768-encap-v1`: naming only, no security impact;
+  renaming it is a breaking change for stored signed encapsulations
+  and should be done deliberately, if at all.)
 - K256/P256 verification accepts several public-key encodings
   (x-only keys are rejected as ambiguous); the SHA3-256 prehash scheme
   is laza-specific and documented in the signing modules.
@@ -54,5 +62,6 @@ review, **not** an independent external audit.
 - Randomness exclusively from OS (`SysRng`/getrandom); Argon2id
   production profile 46 MiB / t=3 / p=4; JWT alg pinned to RS256 with
   fail-closed env policy; ML-KEM implicit rejection per FIPS 203.
-- `cargo audit`: **0 vulnerabilities** (275 crates). `cargo clippy`
-  clean at `-D warnings` (same level as CI).
+- `cargo audit`: **0 vulnerabilities** (268 crates); `cargo deny check`
+  clean (advisories/licenses/bans/sources; duplicate crate versions
+  warn-only). `cargo clippy` clean at `-D warnings` (same level as CI).

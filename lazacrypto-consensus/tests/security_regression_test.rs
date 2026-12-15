@@ -104,3 +104,56 @@ fn registry_edge_cases_fail_closed() {
     reg.revoke(&key.voter_id(), 1).unwrap();
     assert!(reg.register(&key, 2, None).is_err());
 }
+
+#[test]
+fn registry_accepts_hybrid_validators() {
+    // Hybrid public keys are `classical_hex:pqc_hex` (colon-separated);
+    // registration must accept them and votes must verify end-to-end.
+    for curve in [CurveType::K256Dilithium3, CurveType::Ed25519Dilithium3] {
+        let key = ValidatorKey::generate(curve).unwrap();
+        let mut reg = ValidatorRegistry::new();
+        reg.register(&key, 0, None).unwrap();
+        let msg = ConsensusMessage {
+            chain_id: "laza-1".to_string(),
+            kind: VoteKind::Precommit,
+            height: 7,
+            round: 0,
+            payload_hash: [11u8; 32],
+        };
+        let vote = sign_vote(&key, &msg).unwrap();
+        assert!(reg.verify_vote(&vote).unwrap(), "{curve} vote must verify via registry");
+    }
+}
+
+#[test]
+fn registry_normalizes_public_key_encoding() {
+    // The same key bytes presented with different hex case or
+    // surrounding whitespace must resolve to ONE voter identity:
+    // registration normalizes (trim + lowercase per component), so a
+    // second registration under a variant encoding is a duplicate.
+    let key = ValidatorKey::generate(CurveType::Dilithium3).unwrap();
+    let mut reg = ValidatorRegistry::new();
+    reg.register(&key, 0, None).unwrap();
+
+    let upper = key.public_key().to_uppercase();
+    assert!(reg.register_public(CurveType::Dilithium3, &upper, 1, None).is_err());
+    let padded = format!("  {}  ", key.public_key());
+    assert!(reg.register_public(CurveType::Dilithium3, &padded, 1, None).is_err());
+    assert_eq!(reg.len(), 1);
+
+    // A fresh registration through a variant encoding stores the
+    // canonical form and verifies votes from the canonical key.
+    let key2 = ValidatorKey::generate(CurveType::Ed25519).unwrap();
+    let variant = format!(" {} ", key2.public_key().to_uppercase());
+    reg.register_public(CurveType::Ed25519, &variant, 1, None).unwrap();
+    let entry = reg.get(&key2.voter_id()).expect("canonical voter id must resolve");
+    assert_eq!(entry.public_key, key2.public_key());
+}
+
+#[test]
+fn registry_revoke_unknown_voter_fails() {
+    let mut reg = ValidatorRegistry::new();
+    assert!(reg.revoke("Dilithium3:deadbeef", 1).is_err());
+    assert!(reg.get("Dilithium3:deadbeef").is_none());
+    assert!(!reg.is_active("Dilithium3:deadbeef"));
+}

@@ -104,13 +104,25 @@ impl ValidatorRegistry {
         if public_key.trim().is_empty() {
             return Err(ConsensusError::InvalidInput("empty public key".to_string()));
         }
-        // Fail fast on malformed registrations: the stored public key
-        // must be hex (lengths per curve are enforced at verify time).
-        hex::decode(public_key.trim())
-            .map_err(|_| ConsensusError::InvalidInput("public key must be hex".to_string()))?;
+        // Fail fast on malformed registrations and canonicalize the
+        // encoding: trim, then lowercase-hex each `:`-separated
+        // component (hybrids are `classical:pqc`). The same key bytes
+        // must always resolve to one voter identity regardless of the
+        // caller's hex case or surrounding whitespace — otherwise a
+        // case variant would register as a second, distinct voter.
+        // (Component lengths per curve are enforced at verify time.)
+        let mut parts = Vec::new();
+        for part in public_key.trim().split(':') {
+            if part.is_empty() {
+                return Err(ConsensusError::InvalidInput("public key must be hex".to_string()));
+            }
+            let bytes = hex::decode(part)
+                .map_err(|_| ConsensusError::InvalidInput("public key must be hex".to_string()))?;
+            parts.push(hex::encode(bytes));
+        }
         let entry = ValidatorEntry {
             curve,
-            public_key: public_key.to_string(),
+            public_key: parts.join(":"),
             label,
             registered_at_height: at_height,
             status: ValidatorStatus::Active,
