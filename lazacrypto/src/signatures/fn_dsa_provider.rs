@@ -21,7 +21,12 @@ use shake::digest::XofReader;
 /// from the OS via `getrandom` (our `rand` crate is a newer rand_core
 /// whose traits are incompatible with fn-dsa's).
 #[cfg(feature = "fn-dsa")]
-struct OsBridgeRng;
+#[derive(Default)]
+struct OsBridgeRng {
+    /// Set once any draw fails; callers must discard the operation's
+    /// output and return an error (never use partially-random keys).
+    failed: bool,
+}
 
 #[cfg(feature = "fn-dsa")]
 impl fn_dsa::RngCore for OsBridgeRng {
@@ -36,11 +41,14 @@ impl fn_dsa::RngCore for OsBridgeRng {
         u64::from_le_bytes(buf)
     }
     fn fill_bytes(&mut self, dest: &mut [u8]) {
-        if let Err(err) = self.try_fill_bytes(dest) {
-            // `RngCore::fill_bytes` is infallible by trait contract and the
-            // fn-dsa keygen/sign paths call it directly. An OS RNG failure has
-            // no safe fallback for key/signature generation.
-            panic!("OS RNG failed to fill bytes: {err}");
+        if self.try_fill_bytes(dest).is_err() {
+            // `RngCore::fill_bytes` is infallible by trait contract, so
+            // record the failure and zero-fill instead of panicking.
+            // Callers check `failed` after the operation and discard
+            // its output with an error — a key/signature produced from
+            // incomplete randomness is never returned.
+            self.failed = true;
+            dest.fill(0);
         }
     }
     fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), fn_dsa::RngError> {
@@ -186,29 +194,19 @@ pub fn validate_fndsa1024_secret_public(
     )
 }
 
-/// Pre-flight OS RNG probe for the infallible `fill_bytes` bridge above:
-/// surfaces a broken/no-entropy environment as a recoverable error
-/// instead of reaching the panic path during keygen/signing. (A failure
-/// *during* the operation thereafter remains a panic by necessity of
-/// the fn-dsa RNG trait contract.)
-#[cfg(feature = "fn-dsa")]
-fn ensure_os_rng() -> Result<(), SignatureError> {
-    let mut probe = [0u8; 32];
-    getrandom::fill(&mut probe)
-        .map_err(|_| SignatureError::InvalidPrivateKey("OS randomness unavailable".to_string()))?;
-    Ok(())
-}
-
 #[cfg(feature = "fn-dsa")]
 fn generate_keypair_bytes(
     logn: u32,
     _label: &str,
 ) -> Result<(Vec<u8>, Zeroizing<Vec<u8>>), SignatureError> {
-    ensure_os_rng()?;
     let mut kg = fn_dsa::KeyPairGeneratorStandard::default();
     let mut sk = vec![0u8; fn_dsa::sign_key_size(logn)];
     let mut vk = vec![0u8; fn_dsa::vrfy_key_size(logn)];
-    kg.keygen(logn, &mut OsBridgeRng, &mut sk, &mut vk);
+    let mut rng = OsBridgeRng::default();
+    kg.keygen(logn, &mut rng, &mut sk, &mut vk);
+    if rng.failed {
+        return Err(SignatureError::InvalidPrivateKey("OS randomness unavailable".to_string()));
+    }
     Ok((vk, Zeroizing::new(sk)))
 }
 
@@ -254,11 +252,16 @@ fn sign(
             "Invalid {label} private key length"
         )));
     }
-    ensure_os_rng()?;
     let mut sk = fn_dsa::SigningKeyStandard::decode(secret_key_bytes)
         .ok_or_else(|| SignatureError::InvalidPrivateKey(format!("Invalid {label} key")))?;
     let mut signature = vec![0u8; fn_dsa::signature_size(sk.get_logn())];
-    sk.sign(&mut OsBridgeRng, &fn_dsa::DOMAIN_NONE, &fn_dsa::HASH_ID_RAW, message, &mut signature)
+    let mut rng = OsBridgeRng::default();
+    let signed =
+        sk.sign(&mut rng, &fn_dsa::DOMAIN_NONE, &fn_dsa::HASH_ID_RAW, message, &mut signature);
+    if rng.failed {
+        return Err(SignatureError::InvalidPrivateKey("OS randomness unavailable".to_string()));
+    }
+    signed
         .map(|()| signature)
         .ok_or_else(|| SignatureError::InvalidFormat(format!("{label} signing failed")))
 }

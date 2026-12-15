@@ -142,17 +142,16 @@ mod tests {
     }
 
     #[test]
-    fn test_legacy_kanari_prefix_still_imports() {
-        // Keys formatted before the rename (kanari* prefixes) must still
-        // import, resolve to the same key, and re-format with lazamacro*.
+    fn test_legacy_kanari_prefix_rejected() {
+        // Legacy support was removed (commit "remove legacy kana* key
+        // prefixes"): only the lazamacro* family is accepted now, and
+        // pre-rename kanari* formatted keys must fail closed on import.
         let keypair = generate_keypair(CurveType::K256).unwrap();
         let raw = extract_raw_key(&keypair.private_key);
         let legacy = format!("kanari{raw}");
-        assert_eq!(extract_raw_key(&legacy), raw);
-
-        let imported = keypair_from_private_key(&legacy, CurveType::K256).unwrap();
-        assert_eq!(imported.address, keypair.address);
-        assert!(imported.private_key.starts_with(LAZA_KEY_PREFIX));
+        // The legacy prefix is not stripped as if it were current.
+        assert_eq!(extract_raw_key(&legacy), legacy.as_str());
+        assert!(keypair_from_private_key(&legacy, CurveType::K256).is_err());
     }
 
     #[test]

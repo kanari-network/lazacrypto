@@ -1,12 +1,12 @@
 [package]
 name = "laza-crypto"
-edition = "2024"
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
 categories = ["cryptography"]
 keywords = ["cryptography", "digital-signatures", "hash-functions", "post-quantum", "zero-knowledge"]
-version = "0.1.0"
-authors = ["LazaCrypto contributors"]
-license = "Apache-2.0"
-repository = "https://github.com/kanari-network/mikacrypto"
 description = "Cryptographic primitives: hashing, key generation, classical, hybrid and post-quantum signatures, and zkLogin verification"
 
 [dependencies]
@@ -50,15 +50,17 @@ ml-dsa = { version = "0.1.3", features = ["zeroize"], optional = true }
 slh-dsa = { version = "0.2.0", features = ["zeroize"], optional = true }
 ml-kem = { version = "0.3.8", features = ["zeroize", "getrandom"], optional = true }
 fn-dsa = { version = "0.4.0", optional = true }
-getrandom = { version = "0.4", optional = true }
+getrandom = { version = "0.4.4", optional = true }
 p384 = "0.14.0"
 p521 = "0.14.1"
 
-# Randomness on wasm32-unknown-unknown: route getrandom (0.2 via rand 0.8,
-# 0.4 via rand 0.10) to the browser's Crypto.getRandomValues via wasm-bindgen.
+# Randomness on wasm32-unknown-unknown: route getrandom 0.4 (used directly
+# by fn_dsa_provider and by rand 0.10's OsRng) to the browser's
+# Crypto.getRandomValues via wasm-bindgen. (The former getrandom 0.2 line
+# for rand 0.8 was removed: nothing in the graph pulls getrandom 0.2
+# anymore — ark-std's rand 0.8 does not enable it.)
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.4", features = ["wasm_js"] }
-getrandom02 = { package = "getrandom", version = "0.2", features = ["js"] }
 
 [dev-dependencies]
 proptest = "1.12.0"

@@ -8,6 +8,18 @@ versioning follows SemVer once released (pre-1.0, APIs may change).
 
 ### Added
 
+- Consensus crate (`lazacrypto-consensus`, `lazacrypto_consensus`),
+  extracted from `laza-crypto` into its own workspace crate:
+  post-quantum validator keys (ML-DSA/Falcon/SLH-DSA and hybrids),
+  domain-separated vote messages (chain/height/round/payload binding),
+  sign/verify and mixed-curve batch verification, equivocation
+  evidence detection, and a validator registry with
+  registration/revocation lifecycle. Generic over the trait API, so
+  HSM/KMS-backed validators plug in. **Breaking:** the former
+  `laza_crypto::consensus` module path is gone; depend on
+  `lazacrypto-consensus` and import from `lazacrypto_consensus`.
+- `Hash` derive for `CurveType` (enables map-keyed grouping by curve).
+
 - HMAC (RFC 2104) and HKDF (RFC 5869) in `hashs::hmac`, covering every
   fixed-output hash in the crate (SHA-2 all sizes, SHA-3, Keccak,
   BLAKE2b/s, BLAKE3, RIPEMD-160) with named convenience wrappers.
@@ -16,6 +28,9 @@ versioning follows SemVer once released (pre-1.0, APIs may change).
 
 ### Changed
 
+- Removed legacy `kanari*` private-key prefix import support
+  (**breaking**): only the `lazamacro*` family is accepted now, and
+  pre-rename formatted keys are rejected on import.
 - Renamed the mnemonic derivation domain to `Laza-Mnemonic`
   (**breaking**: mnemonic/seed-derived keys change for every curve;
   stored private keys are unaffected). KAT fixture regenerated for

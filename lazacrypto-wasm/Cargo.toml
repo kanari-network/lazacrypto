@@ -1,9 +1,10 @@
 [package]
 name = "lazacrypto-wasm"
-version = "0.1.0"
-edition = "2024"
-license = "Apache-2.0"
-repository = "https://github.com/kanari-network/mikacrypto"
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "WebAssembly (wasm-bindgen) bindings for laza-crypto and lazacrypto-derive"
 
 [lib]

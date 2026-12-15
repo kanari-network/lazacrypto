@@ -98,7 +98,7 @@ use crate::signatures::ml_dsa_provider::ML_DSA_SEED_BYTES;
 use crate::signatures::ml_kem_provider::ML_KEM_SEED_BYTES;
 
 /// Supported cryptographic algorithms (Classical + Post-Quantum)
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, Default)]
 pub enum CurveType {
     // Classical Elliptic Curve Cryptography (ECC)
     /// Secp256k1 curve (used by Bitcoin and Ethereum)

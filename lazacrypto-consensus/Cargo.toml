@@ -1,0 +1,14 @@
+[package]
+name = "lazacrypto-consensus"
+edition.workspace = true
+version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Post-quantum consensus signing for laza-crypto: validator keys, domain-separated votes, batch verification, equivocation evidence, and the validator registry"
+
+[dependencies]
+hex.workspace = true
+laza-crypto.workspace = true
+serde.workspace = true
+thiserror.workspace = true
