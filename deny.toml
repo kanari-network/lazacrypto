@@ -1,0 +1,51 @@
+# cargo-deny configuration.
+#
+# Mirrors the policy in .cargo/audit.toml (which only covers
+# `cargo audit`): the graph must stay free of known vulnerabilities and
+# copyleft/unknown licenses. `cargo deny check` is the gate; keep this
+# file in sync whenever the dependency graph changes (see AUDIT.md).
+
+[advisories]
+# Unmaintained-dependency warnings accepted in .cargo/audit.toml are
+# repeated here because cargo-deny has its own ignore list:
+# - derivative: unmaintained proc-macro used by ark-crypto-primitives
+#   (compile-time only, via ark-groth16; cannot be removed without
+#   dropping the Groth16 verifier).
+ignore = [
+    { id = "RUSTSEC-2024-0388", reason = "unmaintained proc-macro via ark-crypto-primitives (compile-time only); see .cargo/audit.toml" },
+]
+
+[licenses]
+# (cargo-deny 0.20 removed the old `unlicensed` key: a crate without a
+# satisfying allowed license expression fails the check by default.)
+# Permissive licenses present in the current graph (plus the LLVM
+# exception variant common in the Rust ecosystem). Copyleft licenses
+# (GPL/LGPL/AGPL) are deliberately absent: deny-by-default. Note
+# r-efi is "MIT OR Apache-2.0 OR LGPL-2.1-or-later" — satisfied via
+# the MIT/Apache-2.0 branches, so no LGPL exception is needed.
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-1-Clause",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "CC0-1.0",
+    "Unlicense",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+]
+
+[bans]
+# Duplicate crate versions exist in the graph (e.g. rand 0.8 via
+# ark-std alongside rand 0.10; multiple syn/digest/sha2 lines).
+# They are tolerated for now and reported as warnings; tighten to
+# "deny" entries per-crate as the graph converges.
+multiple-versions = "warn"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

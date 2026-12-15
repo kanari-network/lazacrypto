@@ -41,10 +41,10 @@ jobs:
         run: cargo fmt --all --check
 
       - name: Clippy (deny warnings)
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
       - name: Test
-        run: cargo test --all-features
+        run: cargo test --workspace --all-features
 
   audit:
     name: cargo audit
@@ -53,5 +53,81 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: taiki-e/install-action@cargo-audit
+      - uses: taiki-e/install-action@cargo-deny
       - name: Audit dependencies (RustSec)
         run: cargo audit
+      - name: Deny check (advisories/licenses/bans/sources; see deny.toml)
+        run: cargo deny check
+
+  wasm:
+    name: wasm32 build (web + nodejs) and Node smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable with wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ubuntu-laza-crypto-wasm-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Check core and wasm crate for wasm32
+        run: |
+          cargo check -p laza-crypto --target wasm32-unknown-unknown --all-features
+          cargo check -p lazacrypto-wasm --target wasm32-unknown-unknown
+
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@wasm-pack
+
+      - name: Build WASM bundles (web + nodejs)
+        run: |
+          wasm-pack build lazacrypto-wasm --target web --out-dir pkg-web
+          wasm-pack build lazacrypto-wasm --target nodejs --out-dir pkg
+
+      - name: Node smoke (keygen/sign/verify incl. Falcon, ML-DSA, hybrid)
+        run: |
+          cat > /tmp/smoke.js <<'EOF'
+          const m = require(process.cwd() + '/lazacrypto-wasm/pkg/lazacrypto_wasm.js');
+          const curves = ['Falcon512', 'Dilithium3', 'K256Dilithium3', 'Ed25519'];
+          const msg = new TextEncoder().encode('hello');
+          for (const c of curves) {
+            const kp = JSON.parse(m.keygenJson(c));
+            const sig = m.signHex(kp.private_key, c, msg);
+            const ok = m.verifyBool(kp.tagged_address, sig, msg);
+            console.log(c, 'verify=' + ok);
+            if (!ok) { console.error('VERIFY FAILED for ' + c); process.exit(1); }
+          }
+          console.log('NODE SMOKE OK');
+          EOF
+          node /tmp/smoke.js
+
+  fuzz-mutation:
+    name: deterministic mutation fuzz (stable, Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ubuntu-laza-fuzz-mutation-${{ hashFiles('**/Cargo.lock', 'fuzz/Cargo.lock') }}
+
+      - name: Run mutation harness (50k deterministic mutated inputs, panic = failure)
+        run: cargo run --release --manifest-path fuzz/Cargo.toml --bin mutate_check -- 50000

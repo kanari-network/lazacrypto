@@ -1,0 +1,62 @@
+name: Fuzz (libFuzzer, Linux)
+
+# Real libFuzzer/ASan fuzzing needs Linux (the Windows/MSVC box lacks
+# clang_rt.asan_dynamic_runtime_thunk). Runs weekly and on demand;
+# the deterministic mutation harness (stable toolchain) gates every
+# push/PR instead — see the fuzz-mutation job in ci.yml.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 3 * * 1" # weekly, Mondays 03:30 UTC
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  libfuzzer:
+    name: libFuzzer (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [fuzz_import, fuzz_verify, fuzz_extract]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install clang (libFuzzer sanitizer runtime)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang
+
+      - name: Install Rust nightly (required by cargo-fuzz)
+        uses: dtolnay/rust-toolchain@nightly
+
+      - name: Install cargo-fuzz
+        uses: taiki-e/install-action@cargo-fuzz
+
+      - name: Cache cargo and fuzz builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            fuzz/target
+          key: linux-laza-libfuzzer-${{ hashFiles('fuzz/Cargo.lock', 'Cargo.lock') }}
+
+      - name: Fuzz ${{ matrix.target }} for 3 minutes
+        run: cargo fuzz run ${{ matrix.target }} --manifest-path fuzz/Cargo.toml -- -max_total_time=180
+
+      - name: Upload crash artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts-${{ matrix.target }}
+          path: |
+            fuzz/artifacts
+            fuzz/corpus/${{ matrix.target }}
+          if-no-files-found: ignore
