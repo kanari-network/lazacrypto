@@ -76,6 +76,47 @@ impl ConsensusMessage {
     }
 }
 
+/// Formal proofs (Kani/CBMC), compiled only under `cargo kani`.
+/// Bounded arbitrary inputs prove the canonical encoding layout:
+/// exact length arithmetic (no overflow), domain prefix, kind byte
+/// position, and big-endian height/round placement.
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    #[kani::proof]
+    fn encode_layout_length_and_fields() {
+        let bytes: Vec<u8> = kani::any();
+        kani::assume(bytes.len() <= 16);
+        if let Ok(chain_id) = String::from_utf8(bytes) {
+            let kind = match kani::any::<u8>() % 3 {
+                0 => VoteKind::Proposal,
+                1 => VoteKind::Prevote,
+                _ => VoteKind::Precommit,
+            };
+            let msg = ConsensusMessage {
+                chain_id: chain_id.clone(),
+                kind,
+                height: kani::any(),
+                round: kani::any(),
+                payload_hash: kani::any(),
+            };
+            let enc = msg.encode();
+            assert_eq!(enc.len(), CONSENSUS_DOMAIN.len() + 1 + 4 + chain_id.len() + 1 + 8 + 8 + 32);
+            assert!(enc.starts_with(CONSENSUS_DOMAIN.as_bytes()));
+            assert_eq!(enc[CONSENSUS_DOMAIN.len()], 0);
+            let kind_idx = CONSENSUS_DOMAIN.len() + 1 + 4 + chain_id.len();
+            assert!(matches!(enc[kind_idx], 1 | 2 | 3));
+            let h_off = kind_idx + 1;
+            assert_eq!(u64::from_be_bytes(enc[h_off..h_off + 8].try_into().unwrap()), msg.height);
+            assert_eq!(
+                u64::from_be_bytes(enc[h_off + 8..h_off + 16].try_into().unwrap()),
+                msg.round
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

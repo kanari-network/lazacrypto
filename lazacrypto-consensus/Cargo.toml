@@ -12,3 +12,8 @@ hex.workspace = true
 laza-crypto.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+
+# `cfg(kani)` gates the formal-proof harnesses (see message.rs);
+# declare it so clippy stays warning-free.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

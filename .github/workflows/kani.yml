@@ -1,0 +1,44 @@
+name: Kani (formal proofs, Linux)
+
+# Bounded formal proofs (Kani/CBMC) for panic/overflow-prone pure
+# functions: keys::format::extract_raw_key, hashs::hmac::hkdf_expand,
+# consensus::message::ConsensusMessage::encode. Harnesses live in
+# `#[cfg(kani)]` modules in those files; normal builds never compile
+# them. Kani ships no Windows bundle and its 0.68.0 release pins
+# nightly-2026-08-21, so proofs run here on Linux, weekly/on-demand.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 3" # weekly, Wednesdays 04:00 UTC
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  kani:
+    name: cargo kani (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [laza-crypto, lazacrypto-consensus]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust nightly (Kani 0.68.0 toolchain)
+        uses: dtolnay/rust-toolchain@nightly-2026-08-21
+
+      - name: Download Kani 0.68.0 release bundle (includes CBMC)
+        run: |
+          curl -L -o /tmp/kani.tar.gz \
+            https://github.com/model-checking/kani/releases/download/kani-0.68.0/kani-0.68.0-x86_64-unknown-linux-gnu.tar.gz
+          tar -xzf /tmp/kani.tar.gz -C /tmp
+          echo "/tmp/kani-0.68.0-x86_64-unknown-linux-gnu/bin" >> "$GITHUB_PATH"
+
+      - name: Verify harnesses in ${{ matrix.package }}
+        run: cargo kani test -p ${{ matrix.package }}

@@ -237,6 +237,30 @@ pub fn hkdf(
     hkdf_expand(&prk, info, out_len, algo)
 }
 
+/// Formal proofs (Kani/CBMC), compiled only under `cargo kani`.
+/// Bounded arbitrary inputs prove the HKDF-Expand output-length
+/// contract never panics: success yields exactly `out_len` bytes,
+/// oversized requests error before any allocation-proportional work.
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    #[kani::proof]
+    fn hkdf_expand_length_contract() {
+        let prk: Vec<u8> = kani::any();
+        kani::assume(prk.len() == 32); // SHA-256 output length
+        let info: Vec<u8> = kani::any();
+        kani::assume(info.len() <= 8);
+        let out_len: usize = kani::any();
+        kani::assume(out_len <= 128 || out_len > 255 * 32);
+        match hkdf_expand(&prk, &info, out_len, HashAlgorithm::Sha2_256) {
+            Ok(okm) => assert_eq!(okm.len(), out_len),
+            Err(HmacError::OutputTooLong { .. }) => assert!(out_len > 255 * 32),
+            Err(_) => assert!(false),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

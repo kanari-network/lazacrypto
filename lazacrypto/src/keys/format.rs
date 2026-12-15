@@ -97,3 +97,43 @@ pub(crate) fn skip_uncompressed_point_prefix(bytes: &[u8]) -> &[u8] {
 
     if bytes[0] == 0x04 && bytes.len() > 1 { &bytes[1..] } else { bytes }
 }
+
+/// Formal proofs (Kani/CBMC), compiled only under `cargo kani`
+/// (`--cfg kani`); normal builds never see this module. Bounded
+/// arbitrary inputs prove the slicing in `extract_raw_key` cannot
+/// panic and always strips exactly the first matching prefix
+/// (specific prefixes before the base `lazamacro`, mirroring the
+/// implementation's ordering). See `.github/workflows/kani.yml`.
+#[cfg(kani)]
+mod kani_proofs {
+    use super::*;
+
+    #[kani::proof]
+    fn extract_raw_key_suffix_and_stripped_length() {
+        let bytes: Vec<u8> = kani::any();
+        kani::assume(bytes.len() <= 48);
+        if let Ok(input) = String::from_utf8(bytes) {
+            let out = extract_raw_key(&input);
+            // Result is always a suffix of the input (no panic, in bounds).
+            assert!(input.ends_with(out));
+            // Stripped length matches first-match-wins prefix order.
+            let prefixes: [&str; 7] = [
+                LAZAHYBRID_PREFIX,
+                LAZAMLDSA_PREFIX,
+                LAZASLHDSA_PREFIX,
+                LAZAFN_DSA_PREFIX,
+                LAZAMLKEM_PREFIX,
+                LAZAPQC_PREFIX,
+                LAZA_KEY_PREFIX,
+            ];
+            let mut expected_len = input.len();
+            for prefix in prefixes {
+                if input.starts_with(prefix) {
+                    expected_len = input.len() - prefix.len();
+                    break;
+                }
+            }
+            assert_eq!(out.len(), expected_len);
+        }
+    }
+}
