@@ -36,6 +36,8 @@
 //! `CurveType`/`HashAlgorithm` would create a dependency cycle and
 //! belongs in the frontends (as thin wrappers over the shared data).
 
+#![deny(unsafe_code)]
+
 use zeroize::Zeroizing;
 
 /// Single domain separator for all mnemonic-to-key derivations.

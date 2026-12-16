@@ -5,6 +5,15 @@
 //!
 //! Contains the hash functions (`hashs`), key generation/formats (`keys`)
 //! and signature schemes (`signatures`, classical + hybrid/PQC + zkLogin).
+//!
+//! Companion crates: `lazacrypto-consensus` (validator signing, domain-
+//! separated votes, registry), `lazacrypto-derive` (leaf seed derivation
+//! plus shared text helpers), `lazacrypto-cli`, and `lazacrypto-wasm`.
+//!
+//! This crate denies `unsafe` code (`#![deny(unsafe_code)]`); the only
+//! exceptions are `cfg(kani)` proof harnesses, allow-listed locally.
+
+#![deny(unsafe_code)]
 
 pub mod hashs;
 pub mod keys;

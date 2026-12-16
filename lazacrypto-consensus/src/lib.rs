@@ -53,6 +53,8 @@
 //! assert!(registry.verify_vote(&vote).unwrap());
 //! ```
 
+#![deny(unsafe_code)]
+
 pub mod error;
 pub mod evidence;
 pub mod keys;

@@ -24,6 +24,8 @@
 //! stays unit-testable on native targets (where `JsValue` cannot be
 //! constructed).
 
+#![deny(unsafe_code)]
+
 use std::str::FromStr;
 
 use wasm_bindgen::prelude::*;

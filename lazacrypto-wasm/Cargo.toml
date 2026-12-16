@@ -6,6 +6,8 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "WebAssembly (wasm-bindgen) bindings for laza-crypto and lazacrypto-derive"
+categories = ["wasm", "cryptography"]
+keywords = ["wasm", "webassembly", "cryptography"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]

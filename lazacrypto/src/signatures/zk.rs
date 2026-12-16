@@ -8,7 +8,7 @@
 //! stays in [`crate::signatures::groth16`].
 
 #[cfg(test)]
-#[path = "../../../tests/unit/zk_test_fixtures.rs"]
+#[path = "../../tests/unit/zk_test_fixtures.rs"]
 pub(crate) mod test_fixtures;
 pub mod zk_authenticator;
 pub mod zklogin;

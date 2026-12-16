@@ -6,6 +6,8 @@ authors.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Post-quantum consensus signing for laza-crypto: validator keys, domain-separated votes, batch verification, equivocation evidence, and the validator registry"
+categories = ["cryptography"]
+keywords = ["post-quantum", "consensus", "signatures", "ml-dsa"]
 
 [dependencies]
 hex.workspace = true

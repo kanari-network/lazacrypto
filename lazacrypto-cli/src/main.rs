@@ -8,6 +8,8 @@
 //! found the signature invalid, 2 = usage or runtime error (clap itself
 //! also exits 2 on argument errors, 0 on `--help`/`--version`).
 
+#![deny(unsafe_code)]
+
 use std::io::Read;
 use std::process::ExitCode;
 use std::str::FromStr;
@@ -475,6 +477,7 @@ mod tests {
     }
 
     #[test]
+    #[allow(unsafe_code)] // SAFETY: sole writer of its uniquely-named test var, removed after use
     fn resolve_private_key_sources() {
         // Direct value (trimmed).
         assert_eq!(resolve_private_key(Some("  abc  ".to_string()), None, None).unwrap(), "abc");

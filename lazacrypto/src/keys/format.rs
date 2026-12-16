@@ -105,6 +105,7 @@ pub(crate) fn skip_uncompressed_point_prefix(bytes: &[u8]) -> &[u8] {
 /// (specific prefixes before the base `lazamacro`, mirroring the
 /// implementation's ordering). See `.github/workflows/kani.yml`.
 #[cfg(kani)]
+#[allow(unsafe_code)] // harness-only: ASCII-assumed from_utf8_unchecked
 mod kani_proofs {
     use super::*;
 

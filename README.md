@@ -29,6 +29,7 @@ produced before it.
 - `lazacrypto-lean/` — standalone Lean 4 formalization of the model above (own Lake project, `lake build`)
 - `lazacrypto-cli/` — CLI crate
 - `AUDIT.md` — internal security audit findings, closure status, and accepted risks (`.cargo/audit.toml` holds the matching `cargo audit` exceptions)
+- `STANDARDS.md` — workspace conventions (module layout, dependency direction, safety invariants, quality gates) that keep the crates consistent and reusable
 
 Shared dependency versions for the satellite crates
 (`lazacrypto-derive`, `lazacrypto-consensus`, `lazacrypto-cli`,
