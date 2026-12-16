@@ -97,26 +97,51 @@ impl std::str::FromStr for HashAlgorithm {
     /// case-insensitive. Single source for the name mapping the
     /// CLI/WASM frontends previously duplicated.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let lower = s.to_ascii_lowercase();
-        Ok(match lower.as_str() {
-            "sha2-224" => HashAlgorithm::Sha2_224,
-            "sha2-256" => HashAlgorithm::Sha2_256,
-            "sha2-384" => HashAlgorithm::Sha2_384,
-            "sha2-512" => HashAlgorithm::Sha2_512,
-            "sha2-512/224" => HashAlgorithm::Sha2_512_224,
-            "sha2-512/256" => HashAlgorithm::Sha2_512_256,
-            "sha3-256" => HashAlgorithm::Sha3_256,
-            "sha3-512" => HashAlgorithm::Sha3_512,
-            "keccak256" => HashAlgorithm::Keccak256,
-            "keccak384" => HashAlgorithm::Keccak384,
-            "keccak512" => HashAlgorithm::Keccak512,
-            "blake2b" => HashAlgorithm::Blake2b,
-            "blake2s" => HashAlgorithm::Blake2s,
-            "blake3" => HashAlgorithm::Blake3,
-            "ripemd160" => HashAlgorithm::Ripemd160,
-            "shake128" => HashAlgorithm::Shake128,
-            "shake256" => HashAlgorithm::Shake256,
-            _ => return Err(format!("unknown hash algorithm '{lower}'")),
+        // `eq_ignore_ascii_case` avoids allocating a lowercased String
+        // and avoids pulling Unicode case tables into Kani/CBMC symbolic
+        // execution (the previous to_ascii_lowercase + format! path made
+        // the hash-name harness hang in symex for >8 min in CI).
+        Ok(if s.eq_ignore_ascii_case("sha2-224") {
+            HashAlgorithm::Sha2_224
+        } else if s.eq_ignore_ascii_case("sha2-256") {
+            HashAlgorithm::Sha2_256
+        } else if s.eq_ignore_ascii_case("sha2-384") {
+            HashAlgorithm::Sha2_384
+        } else if s.eq_ignore_ascii_case("sha2-512") {
+            HashAlgorithm::Sha2_512
+        } else if s.eq_ignore_ascii_case("sha2-512/224") {
+            HashAlgorithm::Sha2_512_224
+        } else if s.eq_ignore_ascii_case("sha2-512/256") {
+            HashAlgorithm::Sha2_512_256
+        } else if s.eq_ignore_ascii_case("sha3-256") {
+            HashAlgorithm::Sha3_256
+        } else if s.eq_ignore_ascii_case("sha3-512") {
+            HashAlgorithm::Sha3_512
+        } else if s.eq_ignore_ascii_case("keccak256") {
+            HashAlgorithm::Keccak256
+        } else if s.eq_ignore_ascii_case("keccak384") {
+            HashAlgorithm::Keccak384
+        } else if s.eq_ignore_ascii_case("keccak512") {
+            HashAlgorithm::Keccak512
+        } else if s.eq_ignore_ascii_case("blake2b") {
+            HashAlgorithm::Blake2b
+        } else if s.eq_ignore_ascii_case("blake2s") {
+            HashAlgorithm::Blake2s
+        } else if s.eq_ignore_ascii_case("blake3") {
+            HashAlgorithm::Blake3
+        } else if s.eq_ignore_ascii_case("ripemd160") {
+            HashAlgorithm::Ripemd160
+        } else if s.eq_ignore_ascii_case("shake128") {
+            HashAlgorithm::Shake128
+        } else if s.eq_ignore_ascii_case("shake256") {
+            HashAlgorithm::Shake256
+        } else {
+            return Err({
+                let mut msg = String::from("unknown hash algorithm '");
+                msg.push_str(s);
+                msg.push('\'');
+                msg
+            });
         })
     }
 }
@@ -154,5 +179,82 @@ pub fn hash_data_with_algorithm_chunks(chunks: &[&[u8]], algorithm: HashAlgorith
         HashAlgorithm::Ripemd160 => hash_data_ripemd160_chunks(chunks),
         HashAlgorithm::Shake128 => hash_data_shake128_chunks(chunks),
         HashAlgorithm::Shake256 => hash_data_shake256_chunks(chunks),
+    }
+}
+
+/// Formal proofs (Kani/CBMC), compiled only under `cargo kani`.
+/// Bounded ASCII inputs prove `HashAlgorithm::from_str` rejects every
+/// string outside the canonical CLI/WASM algorithm names (case-insensitive
+/// comparison). Acceptance of the known names/case forms is covered by
+/// unit tests. ASCII-only modeling by construction with indexed loops
+/// (see the `keys::format` harness rationale).
+#[cfg(kani)]
+#[allow(unsafe_code)] // harness-only: ASCII-assumed from_utf8_unchecked
+mod kani_proofs {
+    use std::str::FromStr;
+
+    use super::HashAlgorithm;
+
+    const KNOWN_NAMES: [&str; 17] = [
+        "sha2-224",
+        "sha2-256",
+        "sha2-384",
+        "sha2-512",
+        "sha2-512/224",
+        "sha2-512/256",
+        "sha3-256",
+        "sha3-512",
+        "keccak256",
+        "keccak384",
+        "keccak512",
+        "blake2b",
+        "blake2s",
+        "blake3",
+        "ripemd160",
+        "shake128",
+        "shake256",
+    ];
+
+    fn eq_ignore_ascii_case_bytes(a: &[u8], b: &[u8]) -> bool {
+        if a.len() != b.len() {
+            return false;
+        }
+        let mut i = 0usize;
+        while i < a.len() {
+            if !a[i].eq_ignore_ascii_case(&b[i]) {
+                return false;
+            }
+            i += 1;
+        }
+        true
+    }
+
+    #[kani::proof]
+    #[kani::unwind(32)]
+    fn hash_algorithm_from_str_only_known_names() {
+        // Symbolic bounded ASCII input (same shape as the verified
+        // CurveType harness): proves "accepted => matches a known name
+        // case-insensitively" — the rejection-of-unknown direction.
+        // Concrete acceptance of each name/case is covered by unit
+        // tests. from_str is allocation/format-free so symex stays
+        // small (the earlier to_ascii_lowercase+format! version hung).
+        let mut bytes = [0u8; 16];
+        for i in 0..16 {
+            bytes[i] = kani::any::<u8>() % 128;
+        }
+        let len: usize = kani::any();
+        kani::assume(len <= 16);
+        // SAFETY: every byte in the slice is < 128 by construction,
+        // hence the slice is valid UTF-8.
+        let input = unsafe { core::str::from_utf8_unchecked(&bytes[..len]) };
+        if HashAlgorithm::from_str(input).is_ok() {
+            let mut found = false;
+            for idx in 0..KNOWN_NAMES.len() {
+                if eq_ignore_ascii_case_bytes(input.as_bytes(), KNOWN_NAMES[idx].as_bytes()) {
+                    found = true;
+                }
+            }
+            assert!(found);
+        }
     }
 }

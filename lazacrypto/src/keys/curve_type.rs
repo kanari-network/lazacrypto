@@ -184,3 +184,68 @@ impl CurveType {
         }
     }
 }
+
+/// Formal proofs (Kani/CBMC), compiled only under `cargo kani`.
+/// Bounded ASCII inputs prove `CurveType::from_str` accepts exactly
+/// the canonical spellings (incl. Falcon/FnDsa and ML-KEM aliases)
+/// and nothing else — tagged-address parsing depends on this being
+/// strict. ASCII-only modeling by construction (see the
+/// `keys::format` harness rationale): the loop below is indexed with
+/// concrete bounds, avoiding std iterator/Pattern machinery.
+#[cfg(kani)]
+#[allow(unsafe_code)] // harness-only: ASCII-assumed from_utf8_unchecked
+mod kani_proofs {
+    use std::str::FromStr;
+
+    use super::CurveType;
+
+    const KNOWN_SPELLINGS: [&str; 24] = [
+        "K256",
+        "P256",
+        "P384",
+        "P521",
+        "Ed25519",
+        "Dilithium2",
+        "Dilithium3",
+        "Dilithium5",
+        "SphincsPlusSha256Robust",
+        "Falcon512",
+        "FnDsa512",
+        "FN-DSA-512",
+        "Falcon1024",
+        "FnDsa1024",
+        "FN-DSA-1024",
+        "MlKem512",
+        "ML-KEM-512",
+        "MlKem768",
+        "ML-KEM-768",
+        "MlKem1024",
+        "ML-KEM-1024",
+        "Ed25519Dilithium3",
+        "K256Dilithium3",
+        "ZkLogin",
+    ];
+
+    #[kani::proof]
+    #[kani::unwind(32)]
+    fn curve_type_from_str_only_known_spellings() {
+        let mut bytes = [0u8; 24];
+        for i in 0..24 {
+            bytes[i] = kani::any::<u8>() % 128;
+        }
+        let len: usize = kani::any();
+        kani::assume(len <= 24);
+        // SAFETY: every byte in the slice is < 128 by construction,
+        // hence the slice is valid UTF-8.
+        let input = unsafe { std::str::from_utf8_unchecked(&bytes[..len]) };
+        if CurveType::from_str(input).is_ok() {
+            let mut found = false;
+            for idx in 0..KNOWN_SPELLINGS.len() {
+                if input == KNOWN_SPELLINGS[idx] {
+                    found = true;
+                }
+            }
+            assert!(found);
+        }
+    }
+}

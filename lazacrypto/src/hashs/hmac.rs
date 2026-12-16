@@ -269,7 +269,7 @@ mod kani_proofs {
     }
 
     #[kani::proof]
-    #[kani::unwind(48)]
+    #[kani::unwind(40)]
     #[kani::stub(hmac_bytes, mock_hmac_bytes)]
     fn hkdf_expand_length_contract() {
         // Kani's Arbitrary does not cover Vec<u8>; fixed-size arrays

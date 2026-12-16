@@ -39,8 +39,24 @@ jobs:
             solver: cadical
             extra: ""
           - package: laza-crypto
-            harness: hkdf_expand_length_contract
+            harness: curve_type_from_str_only_known_spellings
             solver: cadical
+            extra: ""
+          - package: laza-crypto
+            harness: hash_algorithm_from_str_only_known_names
+            solver: kissat
+            extra: "--no-memory-safety-checks"
+          - package: lazacrypto-derive
+            harness: hex_roundtrip_bounded
+            solver: kissat
+            extra: "--no-memory-safety-checks"
+          - package: laza-crypto
+            harness: hkdf_expand_length_contract
+            # kissat (same as encode leg) + unwind 40 in-harness:
+            # VERIFIED (solver 202 s, wall 3m27s). This is the slowest
+            # gated leg; if a runner shutdown (exit 143) kills it early,
+            # rerun the job — it is not a proof failure.
+            solver: kissat
             # Stubbed hash plus no memory-safety checks: allocator
             # modeling inside the expand loop dominates the formula
             # (same lesson as the encode leg); assertion/overflow/
@@ -68,6 +84,18 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: nightly-2026-08-21
+
+      - name: Cache cargo registry, Kani bundle, and build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.kani
+            target/kani
+          key: kani-0.68.0-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            kani-0.68.0-${{ runner.os }}-
 
       - name: Install Kani driver and fetch the verifier bundle
         # The release tarball contains only kani-compiler/driver/CBMC
@@ -99,7 +127,7 @@ jobs:
         # or refute on the next failure.
         run: |
           set -o pipefail
-          /usr/bin/time -v cargo kani -p ${{ matrix.package }} --harness ${{ matrix.harness }} --solver ${{ matrix.solver }} ${{ matrix.extra }} -Z unstable-options --harness-timeout 1200s 2>&1 | tee /tmp/kani.log
+          /usr/bin/time -v cargo kani -p ${{ matrix.package }} --harness ${{ matrix.harness }} --solver ${{ matrix.solver }} ${{ matrix.extra }} -Z unstable-options --harness-timeout 600s 2>&1 | tee /tmp/kani.log
 
       - name: Upload Kani log on failure
         if: failure()

@@ -28,6 +28,7 @@ produced before it.
 - `lazacrypto-consensus/` — the `lazacrypto-consensus` Rust crate: post-quantum consensus signing (validator keys, domain-separated votes, batch verification, equivocation evidence, validator registry), split out of `laza-crypto` into its own crate
 - `lazacrypto-lean/` — standalone Lean 4 formalization of the model above (own Lake project, `lake build`)
 - `lazacrypto-cli/` — CLI crate
+- `SECURITY.md` ? security posture, verification layers, and explicit assumptions/limits (FN-DSA draft, side-channel boundary, Kani bounds)
 - `AUDIT.md` — internal security audit findings, closure status, and accepted risks (`.cargo/audit.toml` holds the matching `cargo audit` exceptions)
 - `STANDARDS.md` — workspace conventions (module layout, dependency direction, safety invariants, quality gates) that keep the crates consistent and reusable
 

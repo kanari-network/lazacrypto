@@ -12,3 +12,8 @@ description = "Domain-separated seed derivation from BIP39 seeds (SHAKE256); sha
 [dependencies]
 shake.workspace = true
 zeroize.workspace = true
+
+# `cfg(kani)` gates the formal-proof harnesses (see src/lib.rs);
+# declare it so clippy stays warning-free.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

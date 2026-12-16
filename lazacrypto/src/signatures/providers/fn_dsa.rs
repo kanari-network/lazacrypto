@@ -5,6 +5,11 @@ use zeroize::Zeroizing;
 
 use crate::SignatureError;
 
+// NOTE: FN-DSA follows the FIPS 206 draft (pre-standard) via the `fn-dsa`
+// crate, not a finalized FIPS 206 standard. Interoperability is guaranteed
+// only within the pinned crate/version; revalidate when the standard/crate
+// finalizes. See SECURITY.md.
+
 pub const FN_DSA512_PUBLIC_KEY_BYTES: usize = 897;
 pub const FN_DSA512_PRIVATE_KEY_BYTES: usize = 1_345;
 pub const FN_DSA512_MAX_SIGNATURE_BYTES: usize = 1_024;
