@@ -1,0 +1,22 @@
+name: Constant-time sanity (manual, non-gating)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ct-sanity:
+    name: "ct sanity (release, linux)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Run manual constant-time sanity check
+        run: |
+          cargo run --release -p laza-crypto --example ct_sanity
+          echo "NOTE: timing output is observational only; not a proof of constant-time behavior."

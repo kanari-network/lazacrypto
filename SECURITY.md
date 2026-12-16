@@ -49,8 +49,12 @@ audit.
   fixed-work comparison property (same step count for same-length inputs; same
   decision as equality) vs a leaking early-return comparator — but this is a
   model of control shape only, **not** a proof of compiled Rust/LLVM/CPU timing
-  behavior or of upstream crates. Do not assume this crate alone provides
-  certified side-channel resistance.
+  behavior or of upstream crates. A manual, non-gating sanity check exists
+  (`lazacrypto/examples/ct_sanity.rs`, workflow `ct-sanity.yml`, workflow_dispatch
+  only) for observing release-binary timing on a target; it is observational, not
+  a proof. Upstream crate constant-time behavior remains outside this repo's
+  formal proof scope. Do not assume this crate alone provides certified
+  side-channel resistance.
 - **Kani proofs are bounded:** they prove stated properties within modeled bounds
   and harness assumptions; some legs disable memory-safety checks or stub hash
   bodies for feasibility (documented in `AUDIT.md` A4). They do not prove full
