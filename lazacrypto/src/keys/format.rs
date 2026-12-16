@@ -110,6 +110,40 @@ mod kani_proofs {
     use super::*;
 
     #[kani::proof]
+    #[kani::unwind(32)]
+    fn constant_time_starts_with_matches_prefix() {
+        // Bounded ASCII inputs (same rationale as extract_raw_key harness):
+        // avoids UTF-8 validation / iterator symbolic blowup in CBMC.
+        let mut s_bytes = [0u8; 24];
+        let mut p_bytes = [0u8; 16];
+        for i in 0..24 {
+            s_bytes[i] = kani::any::<u8>() % 128;
+        }
+        for i in 0..16 {
+            p_bytes[i] = kani::any::<u8>() % 128;
+        }
+        let s_len: usize = kani::any();
+        let p_len: usize = kani::any();
+        kani::assume(s_len <= 24);
+        kani::assume(p_len <= 16);
+        // SAFETY: ASCII bytes by construction.
+        let s = unsafe { core::str::from_utf8_unchecked(&s_bytes[..s_len]) };
+        let p = unsafe { core::str::from_utf8_unchecked(&p_bytes[..p_len]) };
+
+        let got = constant_time_starts_with(s, p);
+
+        let mut expected = s_len >= p_len;
+        if expected {
+            for i in 0..p_len {
+                if s_bytes[i] != p_bytes[i] {
+                    expected = false;
+                }
+            }
+        }
+        assert!(got == expected);
+    }
+
+    #[kani::proof]
     #[kani::unwind(64)]
     fn extract_raw_key_suffix_and_stripped_length() {
         // Kani's Arbitrary does not cover Vec<u8>; use a fixed-size

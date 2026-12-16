@@ -39,6 +39,10 @@ jobs:
             solver: cadical
             extra: ""
           - package: laza-crypto
+            harness: constant_time_starts_with_matches_prefix
+            solver: cadical
+            extra: ""
+          - package: laza-crypto
             harness: curve_type_from_str_only_known_spellings
             solver: cadical
             extra: ""
