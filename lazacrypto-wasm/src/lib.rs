@@ -379,4 +379,28 @@ mod tests {
         let out = derive_seed_hex_impl(&seed_hex, "K256", None).unwrap();
         assert_eq!(out, "8bb42198bd794fdf3003ee5ceb6765ddc20d257a506e80cd9cdba2383f9a1b8a");
     }
+
+    #[test]
+    fn verify_bool_garbage_inputs_return_false() {
+        // Malformed addresses/signatures fail closed (false), never panic.
+        assert!(!verify_bool_impl("", "00", b"x"));
+        assert!(!verify_bool_impl("K256:zz", "00", b"x"));
+        assert!(!verify_bool_impl("Nope:abcd", "00", b"x"));
+        assert!(!verify_bool_impl("K256:abcd", "not-hex", b"x"));
+
+        let phrase = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+        let json = keypair_from_mnemonic_json_impl(phrase, Some("K256")).unwrap();
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let private_key = v["private_key"].as_str().unwrap();
+        let tagged = v["tagged_address"].as_str().unwrap();
+        let sig = sign_hex_impl(private_key, Some("K256"), b"msg").unwrap();
+        assert!(verify_bool_impl(tagged, &sig, b"msg"));
+        assert!(!verify_bool_impl(tagged, &sig, b"other"));
+
+        // Flip the last hex digit of the signature.
+        let mut tampered = sig.clone();
+        let last = tampered.pop().unwrap();
+        tampered.push(if last == '0' { '1' } else { '0' });
+        assert!(!verify_bool_impl(tagged, &tampered, b"msg"));
+    }
 }

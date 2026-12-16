@@ -258,6 +258,20 @@ mod tests {
     }
 
     #[test]
+    fn mnemonic_seed_caps_output_at_1mib_with_prefix_stability() {
+        let capped = derive_mnemonic_seed(&SEED, "K256", 2 * 1024 * 1024);
+        assert_eq!(capped.len(), 1024 * 1024);
+        let short = derive_mnemonic_seed(&SEED, "K256", 64);
+        assert_eq!(&capped[..64], &*short);
+    }
+
+    #[test]
+    fn mnemonic_seed_zero_length_and_empty_label() {
+        assert!(derive_mnemonic_seed(&SEED, "K256", 0).is_empty());
+        assert_ne!(*derive_mnemonic_seed(&SEED, "", 32), *derive_mnemonic_seed(&SEED, "K256", 32));
+    }
+
+    #[test]
     fn curve_names_cover_every_frontend_curve() {
         for name in ["K256", "P521", "Dilithium3", "Falcon512", "MlKem768", "K256Dilithium3"] {
             assert!(CURVE_NAMES.contains(name), "{name} missing from CURVE_NAMES");

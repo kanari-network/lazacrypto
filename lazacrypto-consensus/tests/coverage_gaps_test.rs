@@ -59,3 +59,49 @@ fn registry_rejects_uppercase_hex_voter_id_fail_closed() {
     // The canonical vote still verifies through the registry.
     assert!(reg.verify_vote(&vote).unwrap());
 }
+
+#[test]
+fn empty_chain_id_vote_roundtrips() {
+    let key = ValidatorKey::generate(CurveType::Dilithium3).unwrap();
+    let msg = ConsensusMessage {
+        chain_id: String::new(),
+        kind: VoteKind::Proposal,
+        height: 0,
+        round: 0,
+        payload_hash: [0u8; 32],
+    };
+    let vote = sign_vote(&key, &msg).unwrap();
+    assert!(verify_vote(&vote).unwrap());
+}
+
+#[test]
+fn validator_key_from_mnemonic_roundtrips_and_wrong_curve_import_fails() {
+    use laza_crypto::keys::generate_mnemonic;
+
+    let phrase = generate_mnemonic(12).unwrap();
+    let a = ValidatorKey::from_mnemonic(&phrase, CurveType::Dilithium3).unwrap();
+    let b = ValidatorKey::from_mnemonic(&phrase, CurveType::Dilithium3).unwrap();
+    assert_eq!(a.voter_id(), b.voter_id());
+
+    // A Dilithium3 formatted private key must not import as Falcon-512
+    // (different provider prefix and secret size fail closed).
+    let dil = ValidatorKey::generate(CurveType::Dilithium3).unwrap();
+    let priv_hex = dil.keypair().wallet_keypair().export_private_key_secure().to_string();
+    assert!(ValidatorKey::from_private_key(&priv_hex, CurveType::FnDsa512).is_err());
+    // ...but imports cleanly under its own curve.
+    let reimported = ValidatorKey::from_private_key(&priv_hex, CurveType::Dilithium3).unwrap();
+    assert_eq!(reimported.voter_id(), dil.voter_id());
+}
+
+#[test]
+fn registry_rejects_uppercase_hybrid_variant_as_duplicate() {
+    let key = ValidatorKey::generate(CurveType::K256Dilithium3).unwrap();
+    let mut reg = ValidatorRegistry::new();
+    reg.register(&key, 0, None).unwrap();
+
+    // Hybrid public keys are `classical:pqc`; uppercase variants of
+    // either component normalize to the same voter identity.
+    let upper = key.public_key().to_uppercase();
+    assert!(reg.register_public(CurveType::K256Dilithium3, &upper, 1, None).is_err());
+    assert_eq!(reg.len(), 1);
+}
