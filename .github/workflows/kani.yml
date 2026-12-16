@@ -49,7 +49,7 @@ jobs:
           - package: laza-crypto
             harness: hash_algorithm_from_str_only_known_names
             solver: kissat
-            extra: "--no-memory-safety-checks"
+            extra: ""
           - package: lazacrypto-derive
             harness: hex_roundtrip_bounded
             solver: kissat

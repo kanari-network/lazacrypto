@@ -52,9 +52,11 @@ audit.
   behavior or of upstream crates. A manual, non-gating sanity check exists
   (`lazacrypto/examples/ct_sanity.rs`, workflow `ct-sanity.yml`, workflow_dispatch
   only) for observing release-binary timing on a target; it is observational, not
-  a proof. Upstream crate constant-time behavior remains outside this repo's
-  formal proof scope. Do not assume this crate alone provides certified
-  side-channel resistance.
+  a proof. A manual multi-target run (ubuntu/windows/macos) produced close medians
+  for match/early-diff/late-diff/no-match cases, but this is not a constant-time
+  proof and does not cover upstream crate behavior. Upstream crate constant-time
+  behavior remains outside this repo's formal proof scope. Do not assume this
+  crate alone provides certified side-channel resistance.
 - **Kani proofs are bounded:** they prove stated properties within modeled bounds
   and harness assumptions; some legs disable memory-safety checks or stub hash
   bodies for feasibility (documented in `AUDIT.md` A4). They do not prove full
