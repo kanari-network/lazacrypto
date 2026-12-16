@@ -5,3 +5,4 @@ import LazaCrypto.TaggedAddress
 import LazaCrypto.Dispatch
 import LazaCrypto.Protocol
 import LazaCrypto.Primitives
+import LazaCrypto.SideChannel

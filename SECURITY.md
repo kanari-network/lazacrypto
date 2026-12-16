@@ -42,12 +42,15 @@ audit.
   FIPS 206 draft (pre-standard) via the upstream crate, not a final FIPS 206
   standard. Treat as interoperable only within the pinned implementation/version
   and revalidate when the standard/crate finalizes.
-- **Side-channel resistance is not fully proven:** secret material is kept in
-  `Zeroizing` containers and sensitive comparisons use constant-time checks where
-  implemented (`subtle` / format checks), but end-to-end constant-time behavior
-  is **not** formally proven and depends on upstream cryptography crates and the
-  compiler/target. Do not assume this crate alone provides certified side-channel
-  resistance.
+- **Side-channel resistance is not fully proven end-to-end:** secret material is
+  kept in `Zeroizing` containers and sensitive comparisons use constant-time
+  checks where implemented (`subtle` / format checks). The Lean model
+  `lazacrypto-lean/LazaCrypto/SideChannel.lean` formally proves an _abstract_
+  fixed-work comparison property (same step count for same-length inputs; same
+  decision as equality) vs a leaking early-return comparator — but this is a
+  model of control shape only, **not** a proof of compiled Rust/LLVM/CPU timing
+  behavior or of upstream crates. Do not assume this crate alone provides
+  certified side-channel resistance.
 - **Kani proofs are bounded:** they prove stated properties within modeled bounds
   and harness assumptions; some legs disable memory-safety checks or stub hash
   bodies for feasibility (documented in `AUDIT.md` A4). They do not prove full
