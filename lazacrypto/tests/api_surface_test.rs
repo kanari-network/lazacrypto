@@ -84,16 +84,14 @@ fn empty_message_roundtrip_and_tampering_on_representative_curves() {
         let sig = sign_message(&kp.private_key, b"", curve).unwrap();
 
         // Tagged-address verification (all shapes incl. hybrids).
-        assert_eq!(
+        assert!(
             verify_signature(&kp.tagged_address(), b"", &sig).unwrap(),
-            true,
             "{curve} empty-message verify"
         );
         // Bare public-key verification for single-component keys.
         if !curve.is_hybrid() {
-            assert_eq!(
+            assert!(
                 verify_signature_with_curve(&kp.public_key, b"", &sig, curve).unwrap(),
-                true,
                 "{curve} bare verify"
             );
         }
