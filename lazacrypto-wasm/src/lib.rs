@@ -37,84 +37,34 @@ use laza_crypto::{
     HashAlgorithm, MlKemLevel, decapsulate_with_level, encapsulate_with_level, hash_data,
     hash_data_with_algorithm,
 };
+use lazacrypto_derive::{CURVE_NAMES, hex_decode, hex_encode, keypair_json as derive_keypair_json};
 
-fn hex_encode(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for &b in bytes {
-        out.push(HEX[(b >> 4) as usize] as char);
-        out.push(HEX[(b & 0xF) as usize] as char);
-    }
-    out
-}
-
-fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
-    let s = s.strip_prefix("0x").unwrap_or(s);
-    if !s.len().is_multiple_of(2) {
-        return Err("hex string has odd length".to_string());
-    }
-    let bytes = s.as_bytes();
-    let val = |c: u8| -> Result<u8, String> {
-        match c {
-            b'0'..=b'9' => Ok(c - b'0'),
-            b'a'..=b'f' => Ok(c - b'a' + 10),
-            b'A'..=b'F' => Ok(c - b'A' + 10),
-            _ => Err(format!("invalid hex character: {}", c as char)),
-        }
-    };
-    let mut out = Vec::with_capacity(bytes.len() / 2);
-    for pair in bytes.chunks(2) {
-        out.push(val(pair[0])? << 4 | val(pair[1])?);
-    }
-    Ok(out)
-}
+// hex_encode/hex_decode/CURVE_NAMES live in lazacrypto-derive
+// (shared with lazacrypto-cli); imported above.
 
 fn parse_curve(name: Option<&str>) -> Result<CurveType, String> {
     // JS-facing default: the K256 + Dilithium3 hybrid (classical +
     // post-quantum) unless the caller names another curve explicitly.
     let name = name.filter(|s| !s.is_empty()).unwrap_or("K256Dilithium3");
-    CurveType::from_str(name).map_err(|_| {
-        format!(
-            "unknown curve '{name}' (valid: K256, P256, P384, P521, Ed25519, Dilithium2, \
-             Dilithium3, Dilithium5, SphincsPlusSha256Robust, Falcon512, \
-             Falcon1024, MlKem512, MlKem768, MlKem1024, Ed25519Dilithium3, \
-             K256Dilithium3)"
-        )
-    })
+    CurveType::from_str(name).map_err(|_| format!("unknown curve '{name}' (valid: {CURVE_NAMES})"))
 }
 
 fn parse_algo(name: &str) -> Result<HashAlgorithm, String> {
-    Ok(match name.to_ascii_lowercase().as_str() {
-        "sha2-224" => HashAlgorithm::Sha2_224,
-        "sha2-256" => HashAlgorithm::Sha2_256,
-        "sha2-384" => HashAlgorithm::Sha2_384,
-        "sha2-512" => HashAlgorithm::Sha2_512,
-        "sha2-512/224" => HashAlgorithm::Sha2_512_224,
-        "sha2-512/256" => HashAlgorithm::Sha2_512_256,
-        "sha3-256" => HashAlgorithm::Sha3_256,
-        "sha3-512" => HashAlgorithm::Sha3_512,
-        "keccak256" => HashAlgorithm::Keccak256,
-        "keccak384" => HashAlgorithm::Keccak384,
-        "keccak512" => HashAlgorithm::Keccak512,
-        "blake2b" => HashAlgorithm::Blake2b,
-        "blake2s" => HashAlgorithm::Blake2s,
-        "blake3" => HashAlgorithm::Blake3,
-        "ripemd160" => HashAlgorithm::Ripemd160,
-        "shake128" => HashAlgorithm::Shake128,
-        "shake256" => HashAlgorithm::Shake256,
-        other => return Err(format!("unknown hash algorithm '{other}'")),
-    })
+    // Name mapping lives in core (`HashAlgorithm::from_str`); this
+    // wrapper only preserves the WASM frontend's error wording.
+    HashAlgorithm::from_str(name)
+        .map_err(|_| format!("unknown hash algorithm '{}'", name.to_ascii_lowercase()))
 }
 
 fn keypair_json(kp: &KeyPair) -> String {
-    serde_json::json!({
-        "curve": kp.curve_type.to_string(),
-        "private_key": *kp.private_key,
-        "public_key": kp.public_key,
-        "address": kp.address,
-        "tagged_address": kp.tagged_address(),
-    })
-    .to_string()
+    derive_keypair_json(
+        &kp.curve_type.to_string(),
+        &kp.private_key,
+        &kp.public_key,
+        &kp.address,
+        &kp.tagged_address(),
+        false,
+    )
 }
 
 // ---------- core logic (native-testable) ----------

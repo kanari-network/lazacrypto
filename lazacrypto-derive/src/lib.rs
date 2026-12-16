@@ -26,6 +26,15 @@
 //! mnemonic/seed would derive different keys for every curve. Keys
 //! already stored in formatted private-key form are unaffected; only
 //! mnemonic/seed-derived keys change.
+//!
+//! This crate also hosts the shared text helpers used verbatim by the
+//! `lazacrypto-cli` and `lazacrypto-wasm` frontends (hex encode/decode,
+//! JSON string escaping, and the canonical curve-name list for error
+//! messages), so the frontends don't each carry their own copies.
+//! Helpers here must stay free of `laza-crypto` types: this crate is a
+//! leaf that `laza-crypto` itself depends on, so anything referencing
+//! `CurveType`/`HashAlgorithm` would create a dependency cycle and
+//! belongs in the frontends (as thin wrappers over the shared data).
 
 use zeroize::Zeroizing;
 
@@ -77,6 +86,104 @@ pub fn derive_classical_seed(bip39_seed: &[u8], label: &str) -> Zeroizing<Vec<u8
     derive_domain_seed(bip39_seed, label, 32)
 }
 
+// ---------- shared frontend text helpers ----------
+
+/// Canonical curve names, comma-separated, for `unknown curve` errors
+/// in the CLI/WASM frontends (single source; keep in sync with
+/// `laza_crypto::CurveType`'s `Display`/`FromStr` spellings).
+pub const CURVE_NAMES: &str = "K256, P256, P384, P521, Ed25519, Dilithium2, Dilithium3, Dilithium5, \
+SphincsPlusSha256Robust, Falcon512, Falcon1024, MlKem512, MlKem768, MlKem1024, \
+Ed25519Dilithium3, K256Dilithium3";
+
+/// Lowercase hex encoding (no `0x` prefix). Shared by the CLI and
+/// WASM frontends, which previously each carried a verbatim copy.
+#[must_use]
+pub fn hex_encode(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0xF) as usize] as char);
+    }
+    out
+}
+
+/// Hex decoding accepting an optional `0x` prefix and mixed case.
+/// Errors on odd length or non-hex characters.
+pub fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
+    let s = s.strip_prefix("0x").unwrap_or(s);
+    if !s.len().is_multiple_of(2) {
+        return Err("hex string has odd length".to_string());
+    }
+    let bytes = s.as_bytes();
+    let val = |c: u8| -> Result<u8, String> {
+        match c {
+            b'0'..=b'9' => Ok(c - b'0'),
+            b'a'..=b'f' => Ok(c - b'a' + 10),
+            b'A'..=b'F' => Ok(c - b'A' + 10),
+            _ => Err(format!("invalid hex character: {}", c as char)),
+        }
+    };
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    for pair in bytes.chunks(2) {
+        out.push(val(pair[0])? << 4 | val(pair[1])?);
+    }
+    Ok(out)
+}
+
+/// Format a keypair as JSON with the field set both frontends use
+/// (`curve`, `private_key`, `public_key`, `address`,
+/// `tagged_address`). `pretty` selects the CLI's indented layout
+/// (with trailing newline); otherwise compact form (WASM/JS).
+/// Values are escaped via [`json_escape`]; field order is stable.
+#[must_use]
+pub fn keypair_json(
+    curve: &str,
+    private_key: &str,
+    public_key: &str,
+    address: &str,
+    tagged_address: &str,
+    pretty: bool,
+) -> String {
+    if pretty {
+        format!(
+            "{{\n  \"curve\": \"{}\",\n  \"private_key\": \"{}\",\n  \"public_key\": \"{}\",\n  \"address\": \"{}\",\n  \"tagged_address\": \"{}\"\n}}\n",
+            json_escape(curve),
+            json_escape(private_key),
+            json_escape(public_key),
+            json_escape(address),
+            json_escape(tagged_address),
+        )
+    } else {
+        format!(
+            "{{\"curve\":\"{}\",\"private_key\":\"{}\",\"public_key\":\"{}\",\"address\":\"{}\",\"tagged_address\":\"{}\"}}",
+            json_escape(curve),
+            json_escape(private_key),
+            json_escape(public_key),
+            json_escape(address),
+            json_escape(tagged_address),
+        )
+    }
+}
+
+/// Escape a string for embedding inside a JSON string literal
+/// (quotes, backslashes, and control characters below U+0020).
+/// Used by the CLI's hand-formatted keypair JSON; the WASM frontend
+/// uses `serde_json` instead and does not need this.
+#[must_use]
+pub fn json_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -115,5 +222,43 @@ mod tests {
     #[test]
     fn labels_are_domain_separated() {
         assert_ne!(*derive_classical_seed(&SEED, "K256"), *derive_classical_seed(&SEED, "P256"));
+    }
+
+    #[test]
+    fn hex_helpers_roundtrip_and_reject_bad_input() {
+        let data = [0x00, 0xde, 0xad, 0xbe, 0xef, 0xff];
+        assert_eq!(hex_encode(&data), "00deadbeefff");
+        assert_eq!(hex_decode("00deadbeefff").unwrap(), data);
+        assert_eq!(hex_decode("0xDEAD").unwrap(), [0xde, 0xad]);
+        assert!(hex_decode("abc").is_err()); // odd length
+        assert!(hex_decode("zz").is_err()); // non-hex characters
+    }
+
+    #[test]
+    fn json_escape_covers_quotes_backslashes_and_controls() {
+        assert_eq!(json_escape("plain"), "plain");
+        assert_eq!(json_escape("a\"b\\c"), "a\\\"b\\\\c");
+        assert_eq!(json_escape("x\ny"), "x\\u000ay");
+    }
+
+    #[test]
+    fn keypair_json_pretty_and_compact_formats() {
+        let pretty = keypair_json("K256", "priv", "pub", "0xabc", "K256:pub", true);
+        assert_eq!(
+            pretty,
+            "{\n  \"curve\": \"K256\",\n  \"private_key\": \"priv\",\n  \"public_key\": \"pub\",\n  \"address\": \"0xabc\",\n  \"tagged_address\": \"K256:pub\"\n}\n"
+        );
+        let compact = keypair_json("K256", "pr\"iv", "pub", "0xabc", "K256:pub", false);
+        assert_eq!(
+            compact,
+            "{\"curve\":\"K256\",\"private_key\":\"pr\\\"iv\",\"public_key\":\"pub\",\"address\":\"0xabc\",\"tagged_address\":\"K256:pub\"}"
+        );
+    }
+
+    #[test]
+    fn curve_names_cover_every_frontend_curve() {
+        for name in ["K256", "P521", "Dilithium3", "Falcon512", "MlKem768", "K256Dilithium3"] {
+            assert!(CURVE_NAMES.contains(name), "{name} missing from CURVE_NAMES");
+        }
     }
 }

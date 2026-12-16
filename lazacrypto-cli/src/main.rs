@@ -20,6 +20,7 @@ use laza_crypto::keys::{
 };
 use laza_crypto::signatures::{sign_message, verify_signature};
 use laza_crypto::{HashAlgorithm, hash_data, hash_data_with_algorithm};
+use lazacrypto_derive::{CURVE_NAMES, hex_decode, hex_encode, keypair_json};
 
 /// CLI for laza-crypto / lazacrypto-derive.
 #[derive(Parser, Debug)]
@@ -146,66 +147,18 @@ enum Command {
 
 // ---------- helpers ----------
 
-fn hex_encode(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for &b in bytes {
-        out.push(HEX[(b >> 4) as usize] as char);
-        out.push(HEX[(b & 0xF) as usize] as char);
-    }
-    out
-}
-
-fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
-    let s = s.strip_prefix("0x").unwrap_or(s);
-    if !s.len().is_multiple_of(2) {
-        return Err("hex string has odd length".to_string());
-    }
-    let bytes = s.as_bytes();
-    let val = |c: u8| -> Result<u8, String> {
-        match c {
-            b'0'..=b'9' => Ok(c - b'0'),
-            b'a'..=b'f' => Ok(c - b'a' + 10),
-            b'A'..=b'F' => Ok(c - b'A' + 10),
-            _ => Err(format!("invalid hex character: {}", c as char)),
-        }
-    };
-    let mut out = Vec::with_capacity(bytes.len() / 2);
-    for pair in bytes.chunks(2) {
-        out.push(val(pair[0])? << 4 | val(pair[1])?);
-    }
-    Ok(out)
-}
-
-const CURVES_HELP: &str = "K256, P256, P384, P521, Ed25519, Dilithium2, Dilithium3, Dilithium5, \
-SphincsPlusSha256Robust, Falcon512, Falcon1024, MlKem512, MlKem768, MlKem1024, \
-Ed25519Dilithium3, K256Dilithium3";
+// hex_encode/hex_decode/json_escape/CURVE_NAMES live in
+// lazacrypto-derive (shared with lazacrypto-wasm); imported above.
 
 fn parse_curve(name: &str) -> Result<CurveType, String> {
-    CurveType::from_str(name).map_err(|_| format!("unknown curve '{name}' (valid: {CURVES_HELP})"))
+    CurveType::from_str(name).map_err(|_| format!("unknown curve '{name}' (valid: {CURVE_NAMES})"))
 }
 
 fn parse_algo(name: &str) -> Result<HashAlgorithm, String> {
-    Ok(match name.to_ascii_lowercase().as_str() {
-        "sha2-224" => HashAlgorithm::Sha2_224,
-        "sha2-256" => HashAlgorithm::Sha2_256,
-        "sha2-384" => HashAlgorithm::Sha2_384,
-        "sha2-512" => HashAlgorithm::Sha2_512,
-        "sha2-512/224" => HashAlgorithm::Sha2_512_224,
-        "sha2-512/256" => HashAlgorithm::Sha2_512_256,
-        "sha3-256" => HashAlgorithm::Sha3_256,
-        "sha3-512" => HashAlgorithm::Sha3_512,
-        "keccak256" => HashAlgorithm::Keccak256,
-        "keccak384" => HashAlgorithm::Keccak384,
-        "keccak512" => HashAlgorithm::Keccak512,
-        "blake2b" => HashAlgorithm::Blake2b,
-        "blake2s" => HashAlgorithm::Blake2s,
-        "blake3" => HashAlgorithm::Blake3,
-        "ripemd160" => HashAlgorithm::Ripemd160,
-        "shake128" => HashAlgorithm::Shake128,
-        "shake256" => HashAlgorithm::Shake256,
-        other => return Err(format!("unknown hash algorithm '{other}' (see --help)")),
-    })
+    // Name mapping lives in core (`HashAlgorithm::from_str`); this
+    // wrapper only preserves the CLI's error wording.
+    HashAlgorithm::from_str(name)
+        .map_err(|_| format!("unknown hash algorithm '{}' (see --help)", name.to_ascii_lowercase()))
 }
 
 /// Input bytes from `--file` ('-' = stdin) or joined positional words.
@@ -261,19 +214,6 @@ fn resolve_private_key(
     Ok(value.unwrap_or_default().trim().to_string())
 }
 
-fn json_escape(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out
-}
-
 fn print_keypair(kp: &KeyPair) {
     println!("curve:          {}", kp.curve_type);
     println!("private_key:    {}", *kp.private_key);
@@ -308,13 +248,13 @@ fn cmd_hash(
 fn cmd_keygen(curve: String, to_file: Option<String>) -> Result<ExitCode, String> {
     let kp = generate_keypair(parse_curve(&curve)?).map_err(|e| e.to_string())?;
     if let Some(path) = to_file {
-        let json = format!(
-            "{{\n  \"curve\": \"{}\",\n  \"private_key\": \"{}\",\n  \"public_key\": \"{}\",\n  \"address\": \"{}\",\n  \"tagged_address\": \"{}\"\n}}\n",
-            json_escape(&kp.curve_type.to_string()),
-            json_escape(&kp.private_key),
-            json_escape(&kp.public_key),
-            json_escape(&kp.address),
-            json_escape(&kp.tagged_address()),
+        let json = keypair_json(
+            &kp.curve_type.to_string(),
+            &kp.private_key,
+            &kp.public_key,
+            &kp.address,
+            &kp.tagged_address(),
+            true,
         );
         // Create with 0600 from the start on Unix (no window where the
         // secret-bearing file exists with default permissions).

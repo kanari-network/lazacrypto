@@ -1,466 +1,51 @@
 // Copyright (c) LazaCrypto contributors
 // SPDX-License-Identifier: Apache-2.0
 
-use bip39::{Language, Mnemonic};
-use ed25519_dalek::{SigningKey as Ed25519SigningKey, VerifyingKey as Ed25519VerifyingKey};
-use k256::{
-    PublicKey as K256PublicKey, SecretKey as K256SecretKey,
-    ecdsa::{SigningKey as K256SigningKey, VerifyingKey as K256VerifyingKey},
-    elliptic_curve::sec1::ToSec1Point,
-};
-use p256::{
-    SecretKey as P256SecretKey,
-    ecdsa::{SigningKey, VerifyingKey},
-};
-use p384::{
-    SecretKey as P384SecretKey,
-    ecdsa::{SigningKey as P384SigningKey, VerifyingKey as P384VerifyingKey},
-};
-use p521::{
-    SecretKey as P521SecretKey,
-    ecdsa::{SigningKey as P521SigningKey, VerifyingKey as P521VerifyingKey},
-};
+//! Classical curves (K256/P256/P384/P521/Ed25519): random generation
+//! (`generate`), deterministic/import construction (`import`), and the
+//! shared helpers both sides use (seed filling, keypair assembly,
+//! private-key formatting, address derivation). Split out of the former
+//! single `classical.rs` by responsibility.
+
 use rand::TryRng;
 use rand::rngs::SysRng;
 use sha3::{Digest, Sha3_256};
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
-use super::{
-    CurveType, KeyError, KeyPair, LAZA_KEY_PREFIX, format_private_key, secure_hex_encode,
-    skip_uncompressed_point_prefix,
+use super::{CurveType, KeyError, KeyPair, LAZA_KEY_PREFIX, format_private_key};
+
+mod generate;
+mod import;
+
+pub use generate::generate_ed25519_keypair;
+pub(super) use generate::{
+    generate_k256_keypair, generate_p256_keypair, generate_p384_keypair, generate_p521_keypair,
+};
+pub(super) use import::{
+    keypair_from_ed25519_private_key, keypair_from_ed25519_raw, keypair_from_k256_private_key,
+    keypair_from_k256_raw, keypair_from_mnemonic, keypair_from_p256_private_key,
+    keypair_from_p256_raw, keypair_from_p384_private_key, keypair_from_p384_raw,
+    keypair_from_p521_private_key, keypair_from_p521_raw,
 };
 
-pub(super) fn generate_k256_keypair() -> Result<KeyPair, KeyError> {
-    let mut seed = [0u8; 32];
+/// Fill `seed` from the OS RNG, mapping failures to GenerationFailed.
+fn fill_random_seed(seed: &mut [u8]) -> Result<(), KeyError> {
     SysRng
-        .try_fill_bytes(&mut seed)
-        .map_err(|e| KeyError::GenerationFailed(format!("Failed to get OS randomness: {e}")))?;
-
-    let secret_key = K256SecretKey::from_slice(&seed)
-        .map_err(|_| KeyError::GenerationFailed("Invalid K256 seed".to_string()))?;
-
-    seed.zeroize();
-
-    let signing_key = K256SigningKey::from(&secret_key);
-    let public_key = K256PublicKey::from(K256VerifyingKey::from(&signing_key));
-    let encoded_point = public_key.to_sec1_point(false);
-    let public_key_hex = hex::encode(skip_uncompressed_point_prefix(encoded_point.as_bytes()));
-    let address = address_from_public_key_hex(&public_key_hex);
-    let mut secret_bytes = signing_key.to_bytes();
-    let raw_private_key = secure_hex_encode(&secret_bytes);
-
-    secret_bytes.as_mut_slice().zeroize();
-    let mut secret_bytes_mut = secret_bytes.to_vec();
-    secret_bytes_mut.zeroize();
-
-    Ok(KeyPair {
-        private_key: Zeroizing::new(format!("{}{}", LAZA_KEY_PREFIX, *raw_private_key)),
-        public_key: public_key_hex,
-        pqc_public_key: None,
-        address,
-        curve_type: CurveType::K256,
-    })
+        .try_fill_bytes(seed)
+        .map_err(|e| KeyError::GenerationFailed(format!("Failed to get OS randomness: {e}")))
 }
 
-pub(super) fn generate_p256_keypair() -> Result<KeyPair, KeyError> {
-    let mut seed = [0u8; 32];
-    SysRng
-        .try_fill_bytes(&mut seed)
-        .map_err(|e| KeyError::GenerationFailed(format!("Failed to get OS randomness: {e}")))?;
-
-    let secret_key = P256SecretKey::from_slice(&seed)
-        .map_err(|_| KeyError::GenerationFailed("Invalid P256 seed".to_string()))?;
-
-    seed.zeroize();
-
-    let signing_key = SigningKey::from(&secret_key);
-    let public_key = VerifyingKey::from(&signing_key).to_sec1_point(false);
-    let public_key_hex = hex::encode(skip_uncompressed_point_prefix(public_key.as_bytes()));
-    let address = address_from_public_key_hex(&public_key_hex);
-    let mut secret_bytes = secret_key.to_bytes();
-    let raw_private_key = secure_hex_encode(&secret_bytes);
-
-    secret_bytes.as_mut_slice().zeroize();
-    let mut secret_bytes_mut = secret_bytes.to_vec();
-    secret_bytes_mut.zeroize();
-
-    Ok(KeyPair {
-        private_key: Zeroizing::new(format!("{}{}", LAZA_KEY_PREFIX, *raw_private_key)),
-        public_key: public_key_hex,
-        pqc_public_key: None,
-        address,
-        curve_type: CurveType::P256,
-    })
-}
-
-pub(super) fn generate_p384_keypair() -> Result<KeyPair, KeyError> {
-    let mut seed = [0u8; 48];
-    SysRng
-        .try_fill_bytes(&mut seed)
-        .map_err(|e| KeyError::GenerationFailed(format!("Failed to get OS randomness: {e}")))?;
-
-    let secret_key = P384SecretKey::from_slice(&seed)
-        .map_err(|_| KeyError::GenerationFailed("Invalid P384 seed".to_string()))?;
-
-    seed.zeroize();
-
-    let signing_key = P384SigningKey::from(&secret_key);
-    let public_key = P384VerifyingKey::from(&signing_key).to_sec1_point(false);
-    let public_key_hex = hex::encode(skip_uncompressed_point_prefix(public_key.as_bytes()));
-    let address = address_from_public_key_hex(&public_key_hex);
-    let mut secret_bytes = secret_key.to_bytes();
-    let raw_private_key = secure_hex_encode(&secret_bytes);
-
-    secret_bytes.as_mut_slice().zeroize();
-    let mut secret_bytes_mut = secret_bytes.to_vec();
-    secret_bytes_mut.zeroize();
-
-    Ok(KeyPair {
-        private_key: Zeroizing::new(format!("{}{}", LAZA_KEY_PREFIX, *raw_private_key)),
-        public_key: public_key_hex,
-        pqc_public_key: None,
-        address,
-        curve_type: CurveType::P384,
-    })
-}
-
-pub(super) fn generate_p521_keypair() -> Result<KeyPair, KeyError> {
-    // 66-byte scalars span 528 bits; masking the top byte to a single
-    // bit keeps candidates in [0, 2^521), where they are valid scalars
-    // with overwhelming probability (the P-521 order is within ~2^-485
-    // of 2^521). Loop is a belt-and-braces bound for the residual cases.
-    let mut secret_key = None;
-    for _ in 0..128 {
-        let mut seed = [0u8; 66];
-        SysRng
-            .try_fill_bytes(&mut seed)
-            .map_err(|e| KeyError::GenerationFailed(format!("Failed to get OS randomness: {e}")))?;
-        seed[0] &= 0x01;
-        match P521SecretKey::from_slice(&seed) {
-            Ok(sk) => {
-                secret_key = Some(sk);
-                seed.zeroize();
-                break;
-            }
-            Err(_) => {
-                seed.zeroize();
-                continue;
-            }
-        }
-    }
-    let secret_key =
-        secret_key.ok_or_else(|| KeyError::GenerationFailed("Invalid P521 seed".to_string()))?;
-
-    let signing_key = P521SigningKey::from(&secret_key);
-    let public_key = P521VerifyingKey::from(&signing_key).to_sec1_point(false);
-    let public_key_hex = hex::encode(skip_uncompressed_point_prefix(public_key.as_bytes()));
-    let address = address_from_public_key_hex(&public_key_hex);
-    let mut secret_bytes = secret_key.to_bytes();
-    let raw_private_key = secure_hex_encode(&secret_bytes);
-
-    secret_bytes.as_mut_slice().zeroize();
-    let mut secret_bytes_mut = secret_bytes.to_vec();
-    secret_bytes_mut.zeroize();
-
-    Ok(KeyPair {
-        private_key: Zeroizing::new(format!("{}{}", LAZA_KEY_PREFIX, *raw_private_key)),
-        public_key: public_key_hex,
-        pqc_public_key: None,
-        address,
-        curve_type: CurveType::P521,
-    })
-}
-
-pub fn generate_ed25519_keypair() -> Result<KeyPair, KeyError> {
-    let mut seed = [0u8; 32];
-    SysRng
-        .try_fill_bytes(&mut seed)
-        .map_err(|e| KeyError::GenerationFailed(format!("Failed to get OS randomness: {e}")))?;
-
-    if seed.iter().all(|&b| b == 0) {
-        return Err(KeyError::GenerationFailed("Insufficient entropy from RNG".to_string()));
-    }
-
-    let signing_key = Ed25519SigningKey::from_bytes(&seed);
-    let verifying_key = Ed25519VerifyingKey::from(&signing_key);
-    if verifying_key.is_weak() {
-        seed.zeroize();
-        return Err(KeyError::GenerationFailed("Weak Ed25519 public key".to_string()));
-    }
-    let mut private_key_bytes = signing_key.to_bytes();
-    let raw_private_key = secure_hex_encode(&private_key_bytes);
-    let public_key_hex = hex::encode(verifying_key.to_bytes());
-    let address = address_from_public_key_hex(&public_key_hex);
-
-    seed.zeroize();
-    private_key_bytes.zeroize();
-    let mut private_key_bytes_mut = private_key_bytes.to_vec();
-    private_key_bytes_mut.zeroize();
-
-    Ok(KeyPair {
-        private_key: Zeroizing::new(format!("{}{}", LAZA_KEY_PREFIX, *raw_private_key)),
-        public_key: public_key_hex,
-        pqc_public_key: None,
-        address,
-        curve_type: CurveType::Ed25519,
-    })
-}
-
-pub(super) fn keypair_from_mnemonic(
-    phrase: &str,
+/// Assemble a classical-curve KeyPair (no PQC component), deriving the
+/// address from the public key hex. Single construction site for all
+/// classical generate/import paths.
+fn classical_keypair(
     curve_type: CurveType,
-) -> Result<KeyPair, KeyError> {
-    if phrase.trim().is_empty() {
-        return Err(KeyError::InvalidMnemonic("Empty mnemonic phrase".to_string()));
-    }
-
-    let mnemonic = Mnemonic::parse_in(Language::English, phrase)
-        .map_err(|e| KeyError::InvalidMnemonic(e.to_string()))?;
-    let seed = Zeroizing::new(mnemonic.to_seed(""));
-    super::keypair_from_seed(seed.as_ref(), curve_type)
+    private_key: Zeroizing<String>,
+    public_key_hex: String,
+) -> KeyPair {
+    let address = address_from_public_key_hex(&public_key_hex);
+    KeyPair { private_key, public_key: public_key_hex, pqc_public_key: None, address, curve_type }
 }
-
-pub(super) fn keypair_from_k256_private_key(
-    private_key: &str,
-    raw_private_key: &str,
-) -> Result<KeyPair, KeyError> {
-    keypair_from_k256_raw_with_format(raw_private_key, Some(private_key))
-}
-
-pub(super) fn keypair_from_p256_private_key(
-    private_key: &str,
-    raw_private_key: &str,
-) -> Result<KeyPair, KeyError> {
-    keypair_from_p256_raw_with_format(raw_private_key, Some(private_key))
-}
-
-pub(super) fn keypair_from_p384_private_key(
-    private_key: &str,
-    raw_private_key: &str,
-) -> Result<KeyPair, KeyError> {
-    keypair_from_p384_raw_with_format(raw_private_key, Some(private_key))
-}
-
-pub(super) fn keypair_from_p521_private_key(
-    private_key: &str,
-    raw_private_key: &str,
-) -> Result<KeyPair, KeyError> {
-    keypair_from_p521_raw_with_format(raw_private_key, Some(private_key))
-}
-
-pub(super) fn keypair_from_ed25519_private_key(
-    private_key: &str,
-    raw_private_key: &str,
-) -> Result<KeyPair, KeyError> {
-    keypair_from_ed25519_raw_with_format(raw_private_key, Some(private_key))
-}
-
-pub(super) fn keypair_from_k256_raw(
-    raw_private_key: &[u8],
-    canonical_only: bool,
-) -> Result<KeyPair, KeyError> {
-    let secret_key =
-        K256SecretKey::from_slice(raw_private_key).map_err(|_| KeyError::InvalidPrivateKey)?;
-    let signing_key = K256SigningKey::from(secret_key);
-    let public_key = K256PublicKey::from(K256VerifyingKey::from(&signing_key));
-    let encoded_point = public_key.to_sec1_point(false);
-    let public_key_hex = hex::encode(skip_uncompressed_point_prefix(encoded_point.as_bytes()));
-    let private_key_hex = secure_hex_encode(&signing_key.to_bytes());
-    let private_key = format_private_key(&private_key_hex);
-
-    Ok(KeyPair {
-        private_key: Zeroizing::new(private_key),
-        public_key: public_key_hex.clone(),
-        pqc_public_key: None,
-        address: address_from_public_key_hex(&public_key_hex),
-        curve_type: CurveType::K256,
-    })
-    .map(|mut keypair| {
-        if canonical_only {
-            keypair.private_key = Zeroizing::new(format_private_key(&private_key_hex));
-        }
-        keypair
-    })
-}
-
-pub(super) fn keypair_from_p256_raw(
-    raw_private_key: &[u8],
-    canonical_only: bool,
-) -> Result<KeyPair, KeyError> {
-    let secret_key =
-        P256SecretKey::from_slice(raw_private_key).map_err(|_| KeyError::InvalidPrivateKey)?;
-    let signing_key = SigningKey::from(secret_key);
-    let public_key = VerifyingKey::from(&signing_key).to_sec1_point(false);
-    let public_key_hex = hex::encode(skip_uncompressed_point_prefix(public_key.as_bytes()));
-    let private_key_hex = secure_hex_encode(&signing_key.to_bytes());
-    let private_key = format_private_key(&private_key_hex);
-
-    Ok(KeyPair {
-        private_key: Zeroizing::new(private_key),
-        public_key: public_key_hex.clone(),
-        pqc_public_key: None,
-        address: address_from_public_key_hex(&public_key_hex),
-        curve_type: CurveType::P256,
-    })
-    .map(|mut keypair| {
-        if canonical_only {
-            keypair.private_key = Zeroizing::new(format_private_key(&private_key_hex));
-        }
-        keypair
-    })
-}
-
-pub(super) fn keypair_from_p384_raw(
-    raw_private_key: &[u8],
-    canonical_only: bool,
-) -> Result<KeyPair, KeyError> {
-    let secret_key =
-        P384SecretKey::from_slice(raw_private_key).map_err(|_| KeyError::InvalidPrivateKey)?;
-    let signing_key = P384SigningKey::from(secret_key);
-    let public_key = P384VerifyingKey::from(&signing_key).to_sec1_point(false);
-    let public_key_hex = hex::encode(skip_uncompressed_point_prefix(public_key.as_bytes()));
-    let private_key_hex = secure_hex_encode(&signing_key.to_bytes());
-    let private_key = format_private_key(&private_key_hex);
-
-    Ok(KeyPair {
-        private_key: Zeroizing::new(private_key),
-        public_key: public_key_hex.clone(),
-        pqc_public_key: None,
-        address: address_from_public_key_hex(&public_key_hex),
-        curve_type: CurveType::P384,
-    })
-    .map(|mut keypair| {
-        if canonical_only {
-            keypair.private_key = Zeroizing::new(format_private_key(&private_key_hex));
-        }
-        keypair
-    })
-}
-
-pub(super) fn keypair_from_p521_raw(
-    raw_private_key: &[u8],
-    canonical_only: bool,
-) -> Result<KeyPair, KeyError> {
-    let secret_key =
-        P521SecretKey::from_slice(raw_private_key).map_err(|_| KeyError::InvalidPrivateKey)?;
-    let signing_key = P521SigningKey::from(secret_key);
-    let public_key = P521VerifyingKey::from(&signing_key).to_sec1_point(false);
-    let public_key_hex = hex::encode(skip_uncompressed_point_prefix(public_key.as_bytes()));
-    let private_key_hex = secure_hex_encode(&signing_key.to_bytes());
-    let private_key = format_private_key(&private_key_hex);
-
-    Ok(KeyPair {
-        private_key: Zeroizing::new(private_key),
-        public_key: public_key_hex.clone(),
-        pqc_public_key: None,
-        address: address_from_public_key_hex(&public_key_hex),
-        curve_type: CurveType::P521,
-    })
-    .map(|mut keypair| {
-        if canonical_only {
-            keypair.private_key = Zeroizing::new(format_private_key(&private_key_hex));
-        }
-        keypair
-    })
-}
-
-pub(super) fn keypair_from_ed25519_raw(
-    raw_private_key: &[u8],
-    canonical_only: bool,
-) -> Result<KeyPair, KeyError> {
-    if raw_private_key.len() != 32 {
-        return Err(KeyError::InvalidPrivateKey);
-    }
-
-    let mut key_array = [0u8; 32];
-    key_array.copy_from_slice(raw_private_key);
-    let signing_key = Ed25519SigningKey::from_bytes(&key_array);
-    key_array.zeroize();
-
-    let verifying_key = Ed25519VerifyingKey::from(&signing_key);
-    if verifying_key.is_weak() {
-        key_array.zeroize();
-        return Err(KeyError::InvalidPrivateKey);
-    }
-    let public_key_hex = hex::encode(verifying_key.to_bytes());
-    let private_key_hex = secure_hex_encode(&signing_key.to_bytes());
-    let private_key = format_private_key(&private_key_hex);
-
-    Ok(KeyPair {
-        private_key: Zeroizing::new(private_key),
-        public_key: public_key_hex.clone(),
-        pqc_public_key: None,
-        address: address_from_public_key_hex(&public_key_hex),
-        curve_type: CurveType::Ed25519,
-    })
-    .map(|mut keypair| {
-        if canonical_only {
-            keypair.private_key = Zeroizing::new(format_private_key(&private_key_hex));
-        }
-        keypair
-    })
-}
-
-fn keypair_from_k256_raw_with_format(
-    raw_private_key: &str,
-    original_private_key: Option<&str>,
-) -> Result<KeyPair, KeyError> {
-    let mut private_key_bytes =
-        hex::decode(raw_private_key).map_err(|_| KeyError::InvalidPrivateKey)?;
-    let mut keypair = keypair_from_k256_raw(&private_key_bytes, false)?;
-    private_key_bytes.zeroize();
-    keypair.private_key = formatted_private_key(original_private_key, raw_private_key);
-    Ok(keypair)
-}
-
-fn keypair_from_p256_raw_with_format(
-    raw_private_key: &str,
-    original_private_key: Option<&str>,
-) -> Result<KeyPair, KeyError> {
-    let mut private_key_bytes =
-        hex::decode(raw_private_key).map_err(|_| KeyError::InvalidPrivateKey)?;
-    let mut keypair = keypair_from_p256_raw(&private_key_bytes, false)?;
-    private_key_bytes.zeroize();
-    keypair.private_key = formatted_private_key(original_private_key, raw_private_key);
-    Ok(keypair)
-}
-
-fn keypair_from_p384_raw_with_format(
-    raw_private_key: &str,
-    original_private_key: Option<&str>,
-) -> Result<KeyPair, KeyError> {
-    let mut private_key_bytes =
-        hex::decode(raw_private_key).map_err(|_| KeyError::InvalidPrivateKey)?;
-    let mut keypair = keypair_from_p384_raw(&private_key_bytes, false)?;
-    private_key_bytes.zeroize();
-    keypair.private_key = formatted_private_key(original_private_key, raw_private_key);
-    Ok(keypair)
-}
-
-fn keypair_from_p521_raw_with_format(
-    raw_private_key: &str,
-    original_private_key: Option<&str>,
-) -> Result<KeyPair, KeyError> {
-    let mut private_key_bytes =
-        hex::decode(raw_private_key).map_err(|_| KeyError::InvalidPrivateKey)?;
-    let mut keypair = keypair_from_p521_raw(&private_key_bytes, false)?;
-    private_key_bytes.zeroize();
-    keypair.private_key = formatted_private_key(original_private_key, raw_private_key);
-    Ok(keypair)
-}
-
-fn keypair_from_ed25519_raw_with_format(
-    raw_private_key: &str,
-    original_private_key: Option<&str>,
-) -> Result<KeyPair, KeyError> {
-    let mut private_key_bytes =
-        hex::decode(raw_private_key).map_err(|_| KeyError::InvalidPrivateKey)?;
-    let mut keypair = keypair_from_ed25519_raw(&private_key_bytes, false)?;
-    private_key_bytes.zeroize();
-    keypair.private_key = formatted_private_key(original_private_key, raw_private_key);
-    Ok(keypair)
-}
-
 fn formatted_private_key(
     original_private_key: Option<&str>,
     raw_private_key: &str,

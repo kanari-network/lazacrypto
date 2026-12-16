@@ -75,3 +75,16 @@ pub(crate) fn validate_message_size(message: &[u8]) -> Result<(), SignatureError
     }
     Ok(())
 }
+
+/// Maximum classical signature length we accept inside a hybrid combined signature
+pub(crate) const MAX_CLASSICAL_SIG_LEN: usize = 1024; // limit to 1 KiB to avoid DoS
+
+// Common EC public key lengths
+// These constants are used for flexible address parsing but should not be
+// exposed in error messages to prevent information leakage
+pub(crate) const SEC1_UNCOMPRESSED_LEN: usize = 65;
+pub(crate) const SEC1_COMPRESSED_LEN: usize = 33;
+pub(crate) const RAW_XY_LEN: usize = 64;
+pub(crate) const X_ONLY_LEN: usize = 32;
+// Ed25519 public key length (32 bytes)
+pub(crate) const ED25519_PUBLIC_KEY_LEN: usize = 32;

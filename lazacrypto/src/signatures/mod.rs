@@ -1,6 +1,23 @@
 // Copyright (c) LazaCrypto contributors
 // SPDX-License-Identifier: Apache-2.0
 
+//! Signature schemes and dispatch.
+//!
+//! Layout by responsibility:
+//! - this module: `SignatureError` and the `sign_message` /
+//!   `verify_signature*` dispatch entry points
+//! - `traits` (fastcrypto-style keypair traits), `batch` (batch
+//!   verification), `validation` (input caps and size constants)
+//! - one file per public scheme: `ed25519`, `k256`, `p256`, `p384`,
+//!   `p521`, `dilithium` (ML-DSA-44/65/87), `fn_dsa` (Falcon),
+//!   `sphincs` (SLH-DSA), `rs256`, `hybrid`, `groth16`,
+//!   `secp256k1_helpers` (recovery/Schnorr natives)
+//! - `providers/`: crate-private provider plumbing behind the PQC
+//!   entry points (re-exported at the historical
+//!   `signatures::ml_dsa_provider` etc. paths)
+//! - `zk/`: zkLogin (JWT/JWKS parsing, address derivation,
+//!   authenticator, Groth16 circuit binding)
+
 use log::debug;
 
 use thiserror::Error;
@@ -10,9 +27,10 @@ use zeroize::Zeroize;
 use crate::{
     keys::CurveType,
     signatures::{
-        dilithium2::{sign_message_dilithium2, verify_signature_dilithium2},
-        dilithium3::{sign_message_dilithium3, verify_signature_dilithium3},
-        dilithium5::{sign_message_dilithium5, verify_signature_dilithium5},
+        dilithium::{
+            sign_message_dilithium2, sign_message_dilithium3, sign_message_dilithium5,
+            verify_signature_dilithium2, verify_signature_dilithium3, verify_signature_dilithium5,
+        },
         ed25519::{sign_message_ed25519, verify_batch_ed25519, verify_signature_ed25519},
         fn_dsa::{
             sign_message_fndsa512, sign_message_fndsa1024, verify_signature_fndsa512,
@@ -30,24 +48,35 @@ use crate::{
     },
 };
 pub mod batch;
-pub mod dilithium2;
-pub mod dilithium3;
-pub mod dilithium5;
+pub mod dilithium;
+/// Backwards-compatible paths for the pre-merge per-size modules.
+pub mod dilithium2 {
+    pub use super::dilithium::{sign_message_dilithium2, verify_signature_dilithium2};
+}
+/// Backwards-compatible paths for the pre-merge per-size modules.
+pub mod dilithium3 {
+    pub use super::dilithium::{sign_message_dilithium3, verify_signature_dilithium3};
+}
+/// Backwards-compatible paths for the pre-merge per-size modules.
+pub mod dilithium5 {
+    pub use super::dilithium::{sign_message_dilithium5, verify_signature_dilithium5};
+}
 pub mod ed25519;
 pub mod fn_dsa;
-pub(crate) mod fn_dsa_provider;
 pub mod groth16;
 pub mod hybrid;
 pub mod k256;
-pub(crate) mod ml_dsa_provider;
-pub(crate) mod ml_kem_provider;
+pub(crate) mod providers;
+pub(crate) use providers::{
+    fn_dsa as fn_dsa_provider, ml_dsa as ml_dsa_provider, ml_kem as ml_kem_provider,
+};
 pub mod p256;
 pub mod p384;
 pub mod p521;
 pub mod rs256;
 pub mod secp256k1_helpers;
 #[cfg(feature = "slh-dsa")]
-pub(crate) mod slh_dsa_provider;
+pub(crate) use providers::slh_dsa as slh_dsa_provider;
 pub mod sphincs;
 pub mod traits;
 pub(crate) mod validation;
@@ -60,6 +89,10 @@ pub use traits::{
     SigningKey, VerifyingKey,
 };
 pub(crate) use validation::MAX_PUBLIC_KEY_OR_ADDRESS_SIZE;
+pub(crate) use validation::{
+    ED25519_PUBLIC_KEY_LEN, MAX_CLASSICAL_SIG_LEN, RAW_XY_LEN, SEC1_COMPRESSED_LEN,
+    SEC1_UNCOMPRESSED_LEN, X_ONLY_LEN,
+};
 use validation::{validate_message_size, validate_signature_bytes, validate_verification_text};
 
 /// Digital signature errors
@@ -83,19 +116,6 @@ pub enum SignatureError {
     #[error("Invalid signature length")]
     InvalidSignatureLength,
 }
-
-/// Maximum classical signature length we accept inside a hybrid combined signature
-const MAX_CLASSICAL_SIG_LEN: usize = 1024; // limit to 1 KiB to avoid DoS
-
-// Common EC public key lengths
-// These constants are used for flexible address parsing but should not be
-// exposed in error messages to prevent information leakage
-const SEC1_UNCOMPRESSED_LEN: usize = 65;
-const SEC1_COMPRESSED_LEN: usize = 33;
-const RAW_XY_LEN: usize = 64;
-const X_ONLY_LEN: usize = 32;
-// Ed25519 public key length (32 bytes)
-const ED25519_PUBLIC_KEY_LEN: usize = 32;
 
 /// Zero out sensitive data in memory
 /// Uses zeroize crate for secure memory clearing with compiler fence

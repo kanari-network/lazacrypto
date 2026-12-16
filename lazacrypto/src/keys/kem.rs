@@ -3,7 +3,7 @@
 
 //! Key Encapsulation Mechanism (KEM) support.
 //!
-//! ML-KEM (FIPS 203) via [`crate::signatures::ml_kem_provider`], all
+//! ML-KEM (FIPS 203) via `signatures::providers::ml_kem`, all
 //! three parameter sets (512/768/1024) through [`MlKemLevel`]; the
 //! unparameterized helpers default to ML-KEM-768. This replaces the
 //! former X25519 pseudo-KEM (raw ECDH with no KEM transform, KDF, or
@@ -12,27 +12,32 @@
 //! ciphertexts decapsulate to a pseudorandom secret instead of erroring
 //! (FIPS 203 implicit rejection).
 //!
-//! [`encapsulate_signed`] additionally authenticates an encapsulation with
-//! an ML-DSA-65 signature over the ciphertext bound to the recipient key,
-//! for applications that need authenticated key establishment.
+//! Layout by responsibility: this module holds the size constants,
+//! [`MlKemLevel`], and the keypair/encapsulation result types;
+//! `keypair` builds `KemKeyPair`s (random or from seed); `encapsulate`
+//! runs encapsulation/decapsulation plus the ML-DSA-65-authenticated
+//! signed variant.
 
 use std::fmt;
 
-use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use crate::SignatureError;
 use crate::keys::CurveType;
-use crate::signatures::ml_dsa_provider::{sign_mldsa65, verify_mldsa65};
-use crate::signatures::ml_kem_provider::{
+use crate::signatures::providers::ml_kem::{
     ML_KEM_512_CIPHERTEXT_BYTES, ML_KEM_512_PUBLIC_KEY_BYTES, ML_KEM_768_CIPHERTEXT_BYTES,
     ML_KEM_768_PUBLIC_KEY_BYTES, ML_KEM_1024_CIPHERTEXT_BYTES, ML_KEM_1024_PUBLIC_KEY_BYTES,
-    ML_KEM_SEED_BYTES, ML_KEM_SHARED_SECRET_BYTES, decapsulate_mlkem512, decapsulate_mlkem768,
-    decapsulate_mlkem1024, encapsulate_mlkem512, encapsulate_mlkem768, encapsulate_mlkem1024,
-    generate_mlkem512_keypair_bytes, generate_mlkem768_keypair_bytes,
-    generate_mlkem1024_keypair_bytes, mlkem512_keypair_from_seed as mlkem512_bytes_from_seed,
-    mlkem768_keypair_from_seed as mlkem768_bytes_from_seed,
-    mlkem1024_keypair_from_seed as mlkem1024_bytes_from_seed,
+    ML_KEM_SEED_BYTES, ML_KEM_SHARED_SECRET_BYTES,
+};
+
+mod encapsulate;
+mod keypair;
+
+pub use encapsulate::{
+    decapsulate, decapsulate_with_level, encapsulate, encapsulate_signed, encapsulate_with_level,
+    verify_encapsulation,
+};
+pub use keypair::{
+    generate_keypair, generate_keypair_with_level, keypair_from_seed, keypair_from_seed_with_level,
 };
 
 pub const MLKEM512_PUBLIC_KEY_BYTES: usize = ML_KEM_512_PUBLIC_KEY_BYTES;
@@ -115,117 +120,4 @@ impl fmt::Debug for EncapsulationResult {
             .field("shared_secret", &"<redacted>")
             .finish()
     }
-}
-
-/// Generate a fresh keypair at `level` from OS randomness.
-pub fn generate_keypair_with_level(level: MlKemLevel) -> Result<KemKeyPair, SignatureError> {
-    let (public_key, private_key) = match level {
-        MlKemLevel::MlKem512 => generate_mlkem512_keypair_bytes()?,
-        MlKemLevel::MlKem768 => generate_mlkem768_keypair_bytes()?,
-        MlKemLevel::MlKem1024 => generate_mlkem1024_keypair_bytes()?,
-    };
-    Ok(KemKeyPair { private_key, public_key })
-}
-
-/// Deterministic keypair at `level` from a 64-byte FIPS 203 seed.
-pub fn keypair_from_seed_with_level(
-    level: MlKemLevel,
-    seed: &[u8],
-) -> Result<KemKeyPair, SignatureError> {
-    let (public_key, private_key) = match level {
-        MlKemLevel::MlKem512 => mlkem512_bytes_from_seed(seed)?,
-        MlKemLevel::MlKem768 => mlkem768_bytes_from_seed(seed)?,
-        MlKemLevel::MlKem1024 => mlkem1024_bytes_from_seed(seed)?,
-    };
-    Ok(KemKeyPair { private_key, public_key })
-}
-
-/// Encapsulate a shared secret to a recipient's public key at `level`.
-pub fn encapsulate_with_level(
-    level: MlKemLevel,
-    recipient_public_key: &[u8],
-) -> Result<EncapsulationResult, SignatureError> {
-    let (ciphertext, shared_secret) = match level {
-        MlKemLevel::MlKem512 => encapsulate_mlkem512(recipient_public_key)?,
-        MlKemLevel::MlKem768 => encapsulate_mlkem768(recipient_public_key)?,
-        MlKemLevel::MlKem1024 => encapsulate_mlkem1024(recipient_public_key)?,
-    };
-    Ok(EncapsulationResult { ciphertext, shared_secret })
-}
-
-/// Decapsulate at `level` using the 64-byte seed private key. The level
-/// must be named explicitly: seeds are 64 bytes at every level, so the
-/// level cannot be inferred from the seed. Length-malformed ciphertexts
-/// are rejected; well-formed but tampered ciphertexts yield a
-/// pseudorandom secret (implicit rejection), never the original secret.
-pub fn decapsulate_with_level(
-    level: MlKemLevel,
-    private_key: &[u8],
-    ciphertext: &[u8],
-) -> Result<Zeroizing<[u8; 32]>, SignatureError> {
-    match level {
-        MlKemLevel::MlKem512 => decapsulate_mlkem512(private_key, ciphertext),
-        MlKemLevel::MlKem768 => decapsulate_mlkem768(private_key, ciphertext),
-        MlKemLevel::MlKem1024 => decapsulate_mlkem1024(private_key, ciphertext),
-    }
-}
-
-/// Generate a fresh ML-KEM-768 keypair from OS randomness.
-pub fn generate_keypair() -> Result<KemKeyPair, SignatureError> {
-    generate_keypair_with_level(MlKemLevel::MlKem768)
-}
-
-/// Deterministic ML-KEM-768 keypair from a 64-byte FIPS 203 seed.
-pub fn keypair_from_seed(seed: &[u8]) -> Result<KemKeyPair, SignatureError> {
-    keypair_from_seed_with_level(MlKemLevel::MlKem768, seed)
-}
-
-/// Encapsulate a shared secret to a recipient's ML-KEM-768 public key.
-pub fn encapsulate(recipient_public_key: &[u8]) -> Result<EncapsulationResult, SignatureError> {
-    encapsulate_with_level(MlKemLevel::MlKem768, recipient_public_key)
-}
-
-/// Decapsulate an ML-KEM-768 ciphertext using the 64-byte seed private key.
-pub fn decapsulate(
-    private_key: &[u8],
-    ciphertext: &[u8],
-) -> Result<Zeroizing<[u8; 32]>, SignatureError> {
-    decapsulate_with_level(MlKemLevel::MlKem768, private_key, ciphertext)
-}
-
-/// Domain separator for signed encapsulations.
-const SIGNED_ENCAP_DOMAIN: &[u8] = b"kanari-mlkem768-encap-v1";
-
-fn signed_encap_message(recipient_public_key: &[u8], ciphertext: &[u8]) -> Vec<u8> {
-    // Recipient key enters fixed-width (SHA-256) so the variable-length
-    // ciphertext suffix stays unambiguous.
-    let mut message = Vec::with_capacity(SIGNED_ENCAP_DOMAIN.len() + 32 + ciphertext.len());
-    message.extend_from_slice(SIGNED_ENCAP_DOMAIN);
-    message.extend_from_slice(&Sha256::digest(recipient_public_key));
-    message.extend_from_slice(ciphertext);
-    message
-}
-
-/// Encapsulate to `recipient_public_key` and sign the ciphertext with an
-/// ML-DSA-65 seed (32 bytes). Returns the encapsulation and signature.
-pub fn encapsulate_signed(
-    recipient_public_key: &[u8],
-    signer_seed: &[u8],
-) -> Result<(EncapsulationResult, Vec<u8>), SignatureError> {
-    let encapsulation = encapsulate(recipient_public_key)?;
-    let message = signed_encap_message(recipient_public_key, &encapsulation.ciphertext);
-    let signature = sign_mldsa65(signer_seed, &message)?;
-    Ok((encapsulation, signature))
-}
-
-/// Verify a signed encapsulation: `signer_public_key` (ML-DSA-65) must
-/// have signed `ciphertext` bound to `recipient_public_key`.
-pub fn verify_encapsulation(
-    recipient_public_key: &[u8],
-    ciphertext: &[u8],
-    signature: &[u8],
-    signer_public_key: &[u8],
-) -> Result<bool, SignatureError> {
-    let message = signed_encap_message(recipient_public_key, ciphertext);
-    verify_mldsa65(signer_public_key, &message, signature)
 }

@@ -1,0 +1,116 @@
+// Copyright (c) LazaCrypto contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Hybrid keypair construction from existing material: deterministic seed
+//! derivation and formatted private-key import/validation.
+
+use zeroize::Zeroizing;
+
+use crate::keys::{
+    CurveType, KeyError, KeyPair, LAZAHYBRID_PREFIX, constant_time_starts_with, extract_raw_key,
+};
+use crate::signatures::ml_dsa_provider::ML_DSA_SEED_BYTES;
+
+use super::super::{
+    classical,
+    mnemonic::{derive_classical_seed, derive_mnemonic_seed},
+    pqc,
+};
+use super::{address_from_combined_public, build_hybrid_keypair};
+
+/// Deterministically build an Ed25519+Dilithium3 hybrid keypair from 64 bytes
+/// of seed material (e.g. a BIP39 seed).
+///
+/// The classical half uses the same domain-separated seed as standalone
+/// Ed25519 derivation, so the classical component matches the plain Ed25519
+/// key for the same seed. The Dilithium3 half uses a distinct `/PQC` label
+/// under the unified domain so the two halves stay independent.
+pub(crate) fn hybrid_ed25519_dilithium3_from_seed(seed: &[u8]) -> Result<KeyPair, KeyError> {
+    if seed.len() < 64 {
+        return Err(KeyError::InvalidPrivateKey);
+    }
+    let classical_seed = derive_classical_seed(seed, "Ed25519");
+    let classical_pair = classical::keypair_from_ed25519_raw(classical_seed.as_ref(), false)?;
+    let pqc_seed = derive_mnemonic_seed(seed, "Hybrid-Ed25519-Dilithium3/PQC", ML_DSA_SEED_BYTES);
+    let pqc_pair = pqc::dilithium3_keypair_from_seed(&pqc_seed)?;
+    build_hybrid_keypair(
+        classical_pair.public_key,
+        extract_raw_key(&classical_pair.private_key),
+        &pqc_pair,
+        CurveType::Ed25519Dilithium3,
+    )
+}
+
+/// Deterministically build a K256+Dilithium3 hybrid keypair from 64 bytes of
+/// seed material. Same construction guarantees as
+/// [`hybrid_ed25519_dilithium3_from_seed`].
+pub(crate) fn hybrid_k256_dilithium3_from_seed(seed: &[u8]) -> Result<KeyPair, KeyError> {
+    if seed.len() < 64 {
+        return Err(KeyError::InvalidPrivateKey);
+    }
+    let classical_seed = derive_classical_seed(seed, "K256");
+    let classical_pair = classical::keypair_from_k256_raw(classical_seed.as_ref(), false)?;
+    let pqc_seed = derive_mnemonic_seed(seed, "Hybrid-K256-Dilithium3/PQC", ML_DSA_SEED_BYTES);
+    let pqc_pair = pqc::dilithium3_keypair_from_seed(&pqc_seed)?;
+    build_hybrid_keypair(
+        classical_pair.public_key,
+        extract_raw_key(&classical_pair.private_key),
+        &pqc_pair,
+        CurveType::K256Dilithium3,
+    )
+}
+
+pub(crate) fn keypair_from_hybrid_private_key(
+    private_key: &str,
+    raw_private_key: &str,
+    curve_type: CurveType,
+) -> Result<KeyPair, KeyError> {
+    if !constant_time_starts_with(private_key, LAZAHYBRID_PREFIX)
+        && !constant_time_starts_with(raw_private_key, LAZAHYBRID_PREFIX)
+    {
+        return Err(KeyError::InvalidPrivateKey);
+    }
+
+    let hybrid = raw_private_key.strip_prefix(LAZAHYBRID_PREFIX).unwrap_or(raw_private_key);
+    let Some((classical_raw, pqc_raw)) = hybrid.split_once(':') else {
+        return Err(KeyError::InvalidPrivateKey);
+    };
+
+    let classical_public_key = match curve_type {
+        CurveType::Ed25519Dilithium3 => {
+            classical::keypair_from_ed25519_private_key(classical_raw, classical_raw)?.public_key
+        }
+        CurveType::K256Dilithium3 => {
+            classical::keypair_from_k256_private_key(classical_raw, classical_raw)?.public_key
+        }
+        _ => return Err(KeyError::InvalidPrivateKey),
+    };
+
+    let Some((pqc_secret, pqc_public_key)) = pqc_raw.split_once(':') else {
+        return Err(KeyError::InvalidPrivateKey);
+    };
+    let pqc_secret_bytes =
+        hex::decode(extract_raw_key(pqc_secret)).map_err(|_| KeyError::InvalidPrivateKey)?;
+    let pqc_public_key_bytes =
+        hex::decode(pqc_public_key).map_err(|_| KeyError::InvalidPrivateKey)?;
+    pqc::validate_pqc_secret_and_public(
+        &pqc_secret_bytes,
+        &pqc_public_key_bytes,
+        CurveType::Dilithium3,
+    )?;
+
+    let combined_public = format!("{}:{}", classical_public_key, pqc_public_key);
+    let formatted_private_key = if private_key.starts_with(LAZAHYBRID_PREFIX) {
+        private_key.to_string()
+    } else {
+        format!("{}{}", LAZAHYBRID_PREFIX, hybrid)
+    };
+
+    Ok(KeyPair {
+        private_key: Zeroizing::new(formatted_private_key),
+        public_key: combined_public.clone(),
+        pqc_public_key: Some(pqc_public_key.to_string()),
+        address: address_from_combined_public(&combined_public),
+        curve_type,
+    })
+}

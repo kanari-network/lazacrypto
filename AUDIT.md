@@ -32,11 +32,11 @@ review, **not** an independent external audit.
 - Legacy `kanari*` key prefixes are **rejected** on import since the
   `refactor(keys): remove legacy kana* key prefixes` change; only the
   `lazamacro*` family is accepted. Pre-rename formatted keys must be
-  re-exported in the current format first. (The signed-encapsulation
-  domain separator in `keys::kem` still carries the old name
-  `kanari-mlkem768-encap-v1`: naming only, no security impact;
-  renaming it is a breaking change for stored signed encapsulations
-  and should be done deliberately, if at all.)
+  re-exported in the current format first. The signed-encapsulation
+  domain separator was renamed in the same cleanup to
+  `laza-mlkem768-encap-v1` (breaking for previously produced signed
+  encapsulations, which no longer verify; no stored fixtures in-tree
+  depended on the old value).
 - K256/P256 verification accepts several public-key encodings
   (x-only keys are rejected as ambiguous); the SHA3-256 prehash scheme
   is laza-specific and documented in the signing modules.

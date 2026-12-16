@@ -5,7 +5,7 @@ use crate::{
     SignatureError,
     signatures::{
         MAX_CLASSICAL_SIG_LEN,
-        dilithium3::{sign_message_dilithium3, verify_signature_dilithium3},
+        dilithium::{sign_message_dilithium3, verify_signature_dilithium3},
         ed25519::verify_signature_ed25519,
         k256::sign_message_k256,
         k256::verify_signature_k256,
