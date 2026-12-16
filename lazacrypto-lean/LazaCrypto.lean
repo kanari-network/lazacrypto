@@ -6,3 +6,4 @@ import LazaCrypto.Dispatch
 import LazaCrypto.Protocol
 import LazaCrypto.Primitives
 import LazaCrypto.SideChannel
+import LazaCrypto.Format
