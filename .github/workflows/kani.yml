@@ -68,17 +68,11 @@ jobs:
             extra: "-Z stubbing --no-memory-safety-checks"
           - package: lazacrypto-consensus
             harness: encode_layout_length_and_fields
-            # kissat + no memory-safety checks for the encode leg: its
-            # formula (String/Vec heap modeling in encode()) was
-            # killed right after SSA conversion under CaDiCaL, and
-            # shrinking the symbolic data only cut ~2% of steps —
-            # the cost is allocator modeling, whose per-allocation
-            # memory-safety VCCs dominate. Assertion/overflow/
-            # unwinding checks (the properties this harness states)
-            # remain enabled; memory safety of encode() itself stays
-            # covered by unit tests and fuzzing.
+            # kissat: concrete chain_id + fixed-size arrays keep this
+            # feasible. Memory-safety checks re-enabled (previously off
+            # due to allocator VCC bulk); revert if CI times out.
             solver: kissat
-            extra: "--no-memory-safety-checks"
+            extra: ""
     steps:
       - uses: actions/checkout@v4
 
