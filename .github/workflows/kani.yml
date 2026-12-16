@@ -56,16 +56,12 @@ jobs:
             extra: ""
           - package: laza-crypto
             harness: hkdf_expand_length_contract
-            # kissat (same as encode leg) + unwind 40 in-harness:
-            # VERIFIED (solver 202 s, wall 3m27s). This is the slowest
-            # gated leg; if a runner shutdown (exit 143) kills it early,
-            # rerun the job — it is not a proof failure.
+            # kissat + unwind 40 in-harness. Hash remains stubbed (length
+            # contract only). Memory-safety checks re-enabled as an
+            # experiment (previously off due to allocator VCC bulk); revert
+            # if CI times out or is killed.
             solver: kissat
-            # Stubbed hash plus no memory-safety checks: allocator
-            # modeling inside the expand loop dominates the formula
-            # (same lesson as the encode leg); assertion/overflow/
-            # unwinding checks remain enabled.
-            extra: "-Z stubbing --no-memory-safety-checks"
+            extra: "-Z stubbing"
           - package: lazacrypto-consensus
             harness: encode_layout_length_and_fields
             # kissat: concrete chain_id + fixed-size arrays keep this
