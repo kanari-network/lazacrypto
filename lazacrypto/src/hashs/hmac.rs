@@ -14,7 +14,7 @@
 //! rejected here: HMAC is defined over fixed-output hash functions.
 
 use thiserror::Error;
-use zeroize::Zeroize as _;
+use zeroize::{Zeroize, Zeroizing};
 
 use super::{HashAlgorithm, hash_data_with_algorithm, hash_data_with_algorithm_chunks};
 
@@ -176,7 +176,7 @@ pub fn hkdf_extract(
     salt: Option<&[u8]>,
     ikm: &[u8],
     algo: HashAlgorithm,
-) -> Result<Vec<u8>, HmacError> {
+) -> Result<Zeroizing<Vec<u8>>, HmacError> {
     let zeros;
     let salt_bytes: &[u8] = match salt {
         Some(s) => s,
@@ -185,7 +185,7 @@ pub fn hkdf_extract(
             &zeros
         }
     };
-    hmac_with_algorithm(salt_bytes, ikm, algo)
+    Ok(Zeroizing::new(hmac_with_algorithm(salt_bytes, ikm, algo)?))
 }
 
 /// HKDF-Expand (RFC 5869 §2.3). `prk` must be exactly the hash output
@@ -195,7 +195,7 @@ pub fn hkdf_expand(
     info: &[u8],
     out_len: usize,
     algo: HashAlgorithm,
-) -> Result<Vec<u8>, HmacError> {
+) -> Result<Zeroizing<Vec<u8>>, HmacError> {
     let len = hash_len(algo);
     if prk.len() != len {
         return Err(HmacError::InvalidPrkLength { expected: len, actual: prk.len() });
@@ -221,7 +221,7 @@ pub fn hkdf_expand(
         counter = counter.wrapping_add(1);
     }
     okm.truncate(out_len);
-    Ok(okm)
+    Ok(Zeroizing::new(okm))
 }
 
 /// HKDF-Extract + HKDF-Expand (RFC 5869): derive `out_len` bytes of
@@ -232,7 +232,7 @@ pub fn hkdf(
     info: &[u8],
     out_len: usize,
     algo: HashAlgorithm,
-) -> Result<Vec<u8>, HmacError> {
+) -> Result<Zeroizing<Vec<u8>>, HmacError> {
     let prk = hkdf_extract(salt, ikm, algo)?;
     hkdf_expand(&prk, info, out_len, algo)
 }
