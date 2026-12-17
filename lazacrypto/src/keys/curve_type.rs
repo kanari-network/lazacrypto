@@ -73,6 +73,10 @@ pub enum CurveType {
     /// K256 + Dilithium3 hybrid (Bitcoin/Ethereum compatible + quantum-safe)
     K256Dilithium3,
 
+    /// P-384 ECDH + ML-KEM-1024 hybrid KEM (classical + post-quantum key
+    /// establishment). NOT a signing key.
+    P384MlKem1024,
+
     /// zkLogin session identity (Google OIDC + ephemeral key). This is NOT
     /// a signing curve: there is no private key material to generate, and
     /// `sign_message` always rejects it. It exists so tagged addresses
@@ -103,6 +107,7 @@ impl fmt::Display for CurveType {
             CurveType::MlKem1024 => write!(f, "MlKem1024"),
             CurveType::Ed25519Dilithium3 => write!(f, "Ed25519Dilithium3"),
             CurveType::K256Dilithium3 => write!(f, "K256Dilithium3"),
+            CurveType::P384MlKem1024 => write!(f, "P384r1MLKEM1024"),
             CurveType::ZkLogin => write!(f, "ZkLogin"),
         }
     }
@@ -129,6 +134,9 @@ impl std::str::FromStr for CurveType {
             "MlKem1024" | "ML-KEM-1024" => Ok(CurveType::MlKem1024),
             "Ed25519Dilithium3" => Ok(CurveType::Ed25519Dilithium3),
             "K256Dilithium3" => Ok(CurveType::K256Dilithium3),
+            "P384r1MLKEM1024" | "P384MlKem1024" | "P-384-ML-KEM-1024" => {
+                Ok(CurveType::P384MlKem1024)
+            }
             "ZkLogin" => Ok(CurveType::ZkLogin),
             _ => Err(KeyError::InvalidPublicKey),
         }
@@ -151,12 +159,16 @@ impl CurveType {
                 | CurveType::MlKem1024
                 | CurveType::Ed25519Dilithium3
                 | CurveType::K256Dilithium3
+                | CurveType::P384MlKem1024
         )
     }
 
     /// Returns true if this is a hybrid scheme
     pub fn is_hybrid(&self) -> bool {
-        matches!(self, CurveType::Ed25519Dilithium3 | CurveType::K256Dilithium3)
+        matches!(
+            self,
+            CurveType::Ed25519Dilithium3 | CurveType::K256Dilithium3 | CurveType::P384MlKem1024
+        )
     }
 
     /// Get security level (1-5, where 5 is highest)
@@ -178,6 +190,7 @@ impl CurveType {
             CurveType::MlKem1024 => 5,
             CurveType::Ed25519Dilithium3 => 5,
             CurveType::K256Dilithium3 => 5,
+            CurveType::P384MlKem1024 => 5,
             // Session identity, not a hardness level; rank with the top tier
             // so policy gates never silently downgrade it.
             CurveType::ZkLogin => 5,
@@ -199,7 +212,7 @@ mod kani_proofs {
 
     use super::CurveType;
 
-    const KNOWN_SPELLINGS: [&str; 24] = [
+    const KNOWN_SPELLINGS: [&str; 27] = [
         "K256",
         "P256",
         "P384",
@@ -223,6 +236,9 @@ mod kani_proofs {
         "ML-KEM-1024",
         "Ed25519Dilithium3",
         "K256Dilithium3",
+        "P384r1MLKEM1024",
+        "P384MlKem1024",
+        "P-384-ML-KEM-1024",
         "ZkLogin",
     ];
 

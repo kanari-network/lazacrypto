@@ -126,7 +126,10 @@ impl CurveType {
             // Session identity: no fixed signature (ephemeral 64B + JWT/proof bundle).
             CurveType::ZkLogin => None,
             // KEM keys: encapsulation ciphertexts are not signatures.
-            CurveType::MlKem512 | CurveType::MlKem768 | CurveType::MlKem1024 => None,
+            CurveType::MlKem512
+            | CurveType::MlKem768
+            | CurveType::MlKem1024
+            | CurveType::P384MlKem1024 => None,
         }
     }
 
@@ -148,6 +151,7 @@ impl CurveType {
             CurveType::MlKem512 => Some(800),
             CurveType::MlKem768 => Some(1_184),
             CurveType::MlKem1024 => Some(1_568),
+            CurveType::P384MlKem1024 => Some(97 + 1_568),
             // Session identity: address is derived, not a key (32 bytes).
             CurveType::ZkLogin => Some(32),
         }
@@ -170,7 +174,8 @@ impl CurveType {
             | CurveType::SphincsPlusSha256Robust
             | CurveType::FnDsa1024
             | CurveType::P521
-            | CurveType::MlKem1024 => Some(5),
+            | CurveType::MlKem1024
+            | CurveType::P384MlKem1024 => Some(5),
             // Session identity: no NIST level; unknown rather than misleading.
             CurveType::ZkLogin => None,
         }
@@ -192,9 +197,10 @@ impl CurveType {
             // Session identity: not a key-storage choice; specialized path.
             CurveType::ZkLogin => UsageProfile::Specialized,
             // KEM keys: key establishment only, no signing usage.
-            CurveType::MlKem512 | CurveType::MlKem768 | CurveType::MlKem1024 => {
-                UsageProfile::Specialized
-            }
+            CurveType::MlKem512
+            | CurveType::MlKem768
+            | CurveType::MlKem1024
+            | CurveType::P384MlKem1024 => UsageProfile::Specialized,
         }
     }
 

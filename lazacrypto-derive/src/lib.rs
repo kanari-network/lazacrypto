@@ -95,7 +95,7 @@ pub fn derive_classical_seed(bip39_seed: &[u8], label: &str) -> Zeroizing<Vec<u8
 /// `laza_crypto::CurveType`'s `Display`/`FromStr` spellings).
 pub const CURVE_NAMES: &str = "K256, P256, P384, P521, Ed25519, Dilithium2, Dilithium3, Dilithium5, \
 SphincsPlusSha256Robust, Falcon512, Falcon1024, MlKem512, MlKem768, MlKem1024, \
-Ed25519Dilithium3, K256Dilithium3";
+Ed25519Dilithium3, K256Dilithium3, P384r1MLKEM1024";
 
 /// Lowercase hex encoding (no `0x` prefix). Shared by the CLI and
 /// WASM frontends, which previously each carried a verbatim copy.

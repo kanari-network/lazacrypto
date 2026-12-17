@@ -36,6 +36,7 @@ pub fn generate_keypair(curve_type: CurveType) -> Result<KeyPair, KeyError> {
         CurveType::MlKem1024 => pqc::generate_mlkem1024_keypair(),
         CurveType::Ed25519Dilithium3 => hybrid::generate_hybrid_ed25519_dilithium3_keypair(),
         CurveType::K256Dilithium3 => hybrid::generate_hybrid_k256_dilithium3_keypair(),
+        CurveType::P384MlKem1024 => hybrid::generate_p384_mlkem1024_keypair(),
         // No key material exists for session identities: log in to create one.
         CurveType::ZkLogin => Err(KeyError::GenerationFailed(
             "ZkLogin has no keypair to generate (OIDC session identity)".to_string(),
@@ -131,6 +132,7 @@ pub fn keypair_from_seed(seed: &[u8], curve_type: CurveType) -> Result<KeyPair, 
         }
         CurveType::Ed25519Dilithium3 => hybrid::hybrid_ed25519_dilithium3_from_seed(seed),
         CurveType::K256Dilithium3 => hybrid::hybrid_k256_dilithium3_from_seed(seed),
+        CurveType::P384MlKem1024 => hybrid::keypair_from_p384_mlkem1024_seed(seed),
         CurveType::ZkLogin => Err(KeyError::GenerationFailed(
             "ZkLogin has no keypair to derive (OIDC session identity)".to_string(),
         )),
@@ -172,6 +174,7 @@ pub fn keypair_from_private_key(
         CurveType::Ed25519Dilithium3 | CurveType::K256Dilithium3 => {
             hybrid::keypair_from_hybrid_private_key(private_key, raw_private_key, curve_type)
         }
+        CurveType::P384MlKem1024 => hybrid::keypair_from_p384_mlkem1024_private_key(private_key),
         CurveType::ZkLogin => Err(KeyError::InvalidPrivateKey),
     }
 }

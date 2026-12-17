@@ -1,10 +1,12 @@
 // Copyright (c) LazaCrypto contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Hybrid classical+PQC keypairs (Ed25519/K256 + ML-DSA-65): random
-//! generation (`generate`), deterministic/import construction (`import`),
-//! and the shared combination helpers. Split out of the former single
-//! `hybrid.rs` by responsibility.
+//! Hybrid schemes (classical + PQC).
+//!
+//! - Signature hybrids: Ed25519/K256 + ML-DSA-65 (`generate`, `import`)
+//! - KEM hybrids: P-384 ECDH + ML-KEM-1024 (`p384_mlkem1024`)
+//!
+//! Add future hybrid schemes under this module.
 
 use sha3::{Digest, Sha3_256};
 use zeroize::Zeroizing;
@@ -13,6 +15,7 @@ use super::{CurveType, KeyError, KeyPair, LAZAHYBRID_PREFIX};
 
 mod generate;
 mod import;
+mod p384_mlkem1024;
 
 pub use generate::{
     generate_hybrid_ed25519_dilithium3_keypair, generate_hybrid_k256_dilithium3_keypair,
@@ -20,6 +23,10 @@ pub use generate::{
 pub(super) use import::{
     hybrid_ed25519_dilithium3_from_seed, hybrid_k256_dilithium3_from_seed,
     keypair_from_hybrid_private_key,
+};
+pub use p384_mlkem1024::{
+    decapsulate_p384_mlkem1024, encapsulate_p384_mlkem1024, generate_p384_mlkem1024_keypair,
+    keypair_from_p384_mlkem1024_private_key, keypair_from_p384_mlkem1024_seed,
 };
 
 fn build_hybrid_keypair(

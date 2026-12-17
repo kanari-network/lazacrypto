@@ -81,7 +81,10 @@ pub(super) use format::{
     constant_time_starts_with, secure_hex_encode, skip_uncompressed_point_prefix,
 };
 pub use hybrid::{
+    decapsulate_p384_mlkem1024, encapsulate_p384_mlkem1024,
     generate_hybrid_ed25519_dilithium3_keypair, generate_hybrid_k256_dilithium3_keypair,
+    generate_p384_mlkem1024_keypair, keypair_from_p384_mlkem1024_private_key,
+    keypair_from_p384_mlkem1024_seed,
 };
 pub use kem::{
     EncapsulationResult, KemKeyPair, MLKEM_PRIVATE_KEY_BYTES, MLKEM_SHARED_SECRET_BYTES,
