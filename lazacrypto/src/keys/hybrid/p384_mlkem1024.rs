@@ -71,22 +71,23 @@ fn build_hybrid_kem_keypair(
 }
 
 pub fn generate_p384_mlkem1024_keypair() -> Result<KeyPair, KeyError> {
-    let mut seed = [0u8; P384_SECRET_KEY_BYTES];
-    getrandom::fill(&mut seed).map_err(|e| KeyError::GenerationFailed(e.to_string()))?;
-    let p384_secret = P384SecretKey::from_slice(&seed)
-        .map_err(|_| KeyError::GenerationFailed("Invalid P-384 key".to_string()))?;
+    let mut seed = Zeroizing::new([0u8; P384_SECRET_KEY_BYTES]);
+    getrandom::fill(seed.as_mut()).map_err(|e| KeyError::GenerationFailed(e.to_string()))?;
+    let (p384_pub_bytes, p384_sec_bytes) = {
+        let p384_secret = P384SecretKey::from_slice(seed.as_ref())
+            .map_err(|_| KeyError::GenerationFailed("Invalid P-384 key".to_string()))?;
+        let p384_public = P384PublicKey::from(&p384_secret);
+        let out = (p384_public_bytes(&p384_public), p384_secret_bytes(&p384_secret));
+        drop(p384_secret); // upstream type does not impl Zeroize; drop ASAP
+        out
+    };
     seed.zeroize();
 
-    let p384_public = P384PublicKey::from(&p384_secret);
     let (mlkem_public, mlkem_seed) = generate_mlkem1024_keypair_bytes()
         .map_err(|e| KeyError::GenerationFailed(e.to_string()))?;
-
-    let p384_pub_bytes = p384_public_bytes(&p384_public);
-    let p384_sec_bytes = p384_secret_bytes(&p384_secret);
     let out =
         build_hybrid_kem_keypair(&p384_pub_bytes, &p384_sec_bytes, &mlkem_public, &mlkem_seed);
     drop(p384_sec_bytes);
-    drop(p384_secret);
     out
 }
 
