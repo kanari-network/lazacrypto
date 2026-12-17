@@ -61,7 +61,6 @@ mod curve_type;
 mod dispatch;
 mod format;
 mod hybrid;
-mod kem;
 mod keypair;
 mod metadata;
 mod mnemonic;
@@ -86,7 +85,9 @@ pub use hybrid::{
     generate_p384_mlkem1024_keypair, keypair_from_p384_mlkem1024_private_key,
     keypair_from_p384_mlkem1024_seed,
 };
-pub use kem::{
+pub use keypair::KeyPair;
+pub use metadata::{AlgorithmFamily, AlgorithmMetadata, UsageProfile};
+pub use pqc::kem::{
     EncapsulationResult, KemKeyPair, MLKEM_PRIVATE_KEY_BYTES, MLKEM_SHARED_SECRET_BYTES,
     MLKEM512_CIPHERTEXT_BYTES, MLKEM512_PUBLIC_KEY_BYTES, MLKEM768_CIPHERTEXT_BYTES,
     MLKEM768_PRIVATE_KEY_BYTES, MLKEM768_PUBLIC_KEY_BYTES, MLKEM768_SHARED_SECRET_BYTES,
@@ -96,8 +97,6 @@ pub use kem::{
     keypair_from_seed as mlkem_keypair_from_seed, keypair_from_seed_with_level,
     verify_encapsulation,
 };
-pub use keypair::KeyPair;
-pub use metadata::{AlgorithmFamily, AlgorithmMetadata, UsageProfile};
 
 /// Key generation errors
 #[derive(Error, Debug)]

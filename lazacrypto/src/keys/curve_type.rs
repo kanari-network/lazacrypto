@@ -55,10 +55,10 @@ pub enum CurveType {
 
     /// ML-KEM-768 - FIPS 203 key encapsulation, NIST Level 3. This is a
     /// KEM key, NOT a signing key: it establishes shared secrets
-    /// (`crate::keys::kem`) but cannot sign, so `sign_message` always rejects
+    /// (`crate::keys::pqc::kem`) but cannot sign, so `sign_message` always rejects
     /// it. Use it via `generate_keypair`/`keypair_from_private_key` like
     /// the other PQC keys (same `lazamacromlkem` seed:pubkey format), and pair
-    /// it with an ML-DSA signature key (`crate::keys::kem::encapsulate_signed`)
+    /// it with an ML-DSA signature key (`crate::keys::pqc::kem::encapsulate_signed`)
     /// when authentication is needed.
     MlKem768,
 

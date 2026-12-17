@@ -3,7 +3,7 @@
 
 //! Crate-private provider plumbing behind the public PQC entry points
 //! in the parent `signatures` module (`dilithium`, `fn_dsa`, `sphincs`,
-//! and the ML-KEM helpers in `keys::kem`). Grouped here so the public
+//! and the ML-KEM helpers in `keys::pqc::kem`). Grouped here so the public
 //! scheme files stay one-per-algorithm at the top level; the parent
 //! module re-exports these under their historical
 //! `signatures::*_provider` paths.

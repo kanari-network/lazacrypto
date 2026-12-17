@@ -1483,6 +1483,7 @@ dependencies = [
  "lazacrypto-derive",
  "serde_json",
  "wasm-bindgen",
+ "zeroize",
 ]
 
 [[package]]

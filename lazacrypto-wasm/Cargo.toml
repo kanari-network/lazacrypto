@@ -17,3 +17,4 @@ wasm-bindgen.workspace = true
 serde_json.workspace = true
 laza-crypto.workspace = true
 lazacrypto-derive.workspace = true
+zeroize.workspace = true
